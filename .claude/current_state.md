@@ -3,7 +3,7 @@
 > What a new session needs to resume: branches, current step, next steps,
 > open points, last verification. Imported by `CLAUDE.md` (rule 12).
 > Decisions per step: briefs in `docs/development-plan.md`. What was done and
-> why: `docs/ai_logs.md` (Entries 1–12). Julian's reflections:
+> why: `docs/ai_logs.md` (Entries 1–12; Entry 13 for Step 9 pending). Julian's reflections:
 > `docs/ai_engineering_journal.md` (9 entries, never edited by Claude).
 
 ## Done so far
@@ -17,24 +17,32 @@ Step 8 login UI: Entry 12, merged as PR #19.
 
 ## Branches
 
-- `main` at `1ebf5af` (PR #19, Step 8), protected: required checks Backend,
-  Frontend, SonarQube Cloud scan; no reviews; Julian can bypass
-  (`enforce_admins: false`). The app on `main` works again with login.
-  Demo fallback still available: tag `pre-login` on `715d9e0`; see open
-  point 8.
-- `chore/state-after-login-ui` from `1ebf5af`: this state update, local.
-  `feature/login-ui` merged and deleted locally (remote branch still there).
-- Uncommitted: one new line in `docs/classification_log.jsonl` from Julian's
-  Chrome end-to-end test; Julian decides whether to commit it.
+- `main` at `2b44749` (PR #20, state after Step 8), protected: required
+  checks Backend, Frontend, SonarQube Cloud scan; no reviews; Julian can
+  bypass (`enforce_admins: false`). Demo fallback: tag `pre-login` on
+  `715d9e0`; see open point 8. Remote branches `feature/login-ui` and
+  `chore/state-after-login-ui` are merged but still on GitHub.
+- `feature/hamster-mood` from `2b44749`: Step 9, local only, not pushed.
 
 ## Current step
 
-None in progress. Step 8 done (all 6 Done items, incl. Julian's Chrome
-end-to-end check). Next: seed script.
+Step 9 – Hamster mood PoC (brief in `docs/development-plan.md`).
+Checkpoints 1–2 done, commits `9d8ff20..1cdb065`: brief, `api.yaml`
+`verdict`, client regenerated (`099a189`, Julian), PUT semantics in the
+contract (`917ef93`), migration 003 + handlers + Pfennig Fuchser persona
+and prompt + parsing + server tests (`1cdb065`). Julian has not yet
+reviewed checkpoint 2.
+
+Next: checkpoint 3 — `lib/models/mood.dart`, `mood` and
+`latestVerdictComment` getters, create form takes the verdict from the
+last parse, edit form sends `existing.verdict` back; provider tests incl.
+"editing an expense keeps its verdict". Then 4 (avatar, theme, placement;
+blocked on images) and 5 (docs, AI log Entry 13).
 
 ## Next steps (in order, presentation on 1 December)
 
-1. Seed script with demo data (users `alice`/`bob` plus expenses).
+1. Finish Step 9. Then seed script with demo data (users `alice`/`bob` plus
+   expenses; fixed verdicts so alice is proud and bob is despairing).
 2. `docs/documentation.md` (German): architecture diagram, screenshots,
    Fazit, Docker/PostgreSQL setup, auth design. Then README.
 3. In parallel, docs-only agent: encoding fix (open point 3) and README
@@ -50,7 +58,13 @@ Future work: `docs/development-plan.md`, "Priority order after Phase 0".
    (docs-only agent, don't touch it otherwise).
 3. SonarQube reports invalid UTF-8 in `docs/documentation.md` (line 16) and
    `docs/ai_logs.md` (line 45).
-4. Seed script: demo data for the fresh PostgreSQL DB.
+4. Step 9 open items: (a) regenerate `openapi/` after `917ef93` (doc
+   comment only, no code change); (b) `flutter_application/assets/hamster/`
+   untracked with only `hamster_0.png` (2048 px, anti-aliased): checkpoint 4
+   needs all five, then measure grid, nearest-neighbour downscale, corner
+   flood fill, show Julian before committing; (c) one uncommitted line in
+   `docs/classification_log.jsonl` (Julian decides); (d) new prompt not yet
+   tried against gpt-6-luna.
 5. Local dev DB: if it was still at schema 1, the next server start applies
    migration 002 and wipes its expenses/categories; register a user again
    afterwards. Julian's local `.env` has a random `JWT_SECRET`.
@@ -74,6 +88,10 @@ Future work: `docs/development-plan.md`, "Priority order after Phase 0".
     synonyms rely on the AI prompt and user review.
 
 ## Last verification run
+
+Step 9 checkpoint 2 (2026-11-28, `1cdb065`): `dart analyze lib test bin`
+clean, `dart test` 135/135. Flutter unchanged since the regeneration:
+`flutter analyze` clean, `flutter test` 48/48.
 
 Step 8 merge (2026-11-26): PR #19 merged as `1ebf5af`; all PR checks green,
 SonarQube Cloud quality gate OK (new coverage 89.3 %, 0 % duplication); CI
