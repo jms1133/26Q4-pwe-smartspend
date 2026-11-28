@@ -257,6 +257,33 @@ Done:
 6. (Julian) CI green including the SonarQube quality gate (new coverage ≥ 80 %).
 7. Brief in this plan; could-have section renamed from "Grumpy Uncle" to Pfennig Fuchser; AI log Entry 13; character-design section in `docs/documentation.md` (traits, why a calculator instead of a coin, why the mood scale avoids anger, the edit limitation).
 
+**Could-have – Live phone demo via QR** · branch `feature/live-demo` from `main`, after the seed script (needs alice and bob). Brief approved 2026-11-28, not implemented. Strict timebox: two hours.
+Goal: during the presentation on 1 December, students scan a QR code and use Smart Spend on their phones through a temporary public URL.
+Findings from the code (2026-11-28): the API base URL is hard-coded (`const _serverUrl = 'http://localhost:8082'`, `flutter_application/lib/main.dart:15`); behind a tunnel every client has the IP `127.0.0.1`, so the register limit (10 per IP per hour, `auth_services.dart:20`) would block the 11th student; `/classify` returns 500 when the LLM call fails (`expense_handlers.dart:319`), the form shows "AI parsing failed …" and manual entry still works; `callLuna` has no timeout (`ai_service.dart:123`); `/chat` is open to every logged-in user with no limit and unused by the app.
+Agreed decisions:
+1. Same origin. Client: `const String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:8082')`; an empty value means `Uri.base.origin`. Demo build: `flutter build web --release --dart-define=API_BASE_URL=`. Local development unchanged.
+2. Server: `shelf_static`; only when `STATIC_DIR` is set, `Cascade().add(createStaticHandler(dir, defaultDocument: 'index.html')).add(apiPipeline)`. The static handler sits outside the auth middleware (otherwise `main.dart.js` gets 401); a static 404/405 falls through to the API. No `/api` prefix (no `api.yaml` change). Without `STATIC_DIR` behaviour is unchanged, including `GET /`.
+3. Tunnel: Cloudflare quick tunnel, no account. Install `brew install cloudflared`. Start `cloudflared tunnel --url http://localhost:8082`, stop with Ctrl+C (the URL dies with the process). ngrok rejected: its free tier shows an interstitial page in phone browsers.
+4. QR code: install `brew install qrencode`; on the day `qrencode -t ANSIUTF8 "$URL"` (terminal) or `qrencode -s 12 -o /tmp/qr.png "$URL"` (slide).
+5. LLM protection: reuse `RateLimiter`; `classifyLimiter` per user id (3 per minute) plus a global cap (40 per minute). `_tooManyRequests` moves from `auth_handlers.dart` to `rate_limiter.dart` so `/classify` answers like the login limits (429, `Retry-After`, same body). LLM call wrapped in `.timeout(Duration(seconds: 15))`, which ends in the existing 500 path.
+6. Verdict on LLM failure stays null; no 0 fallback (a 0 would pull the mood towards neutral; the mood already skips nulls).
+7. `DEMO_MODE`: `/chat` is not registered; the server binds to `127.0.0.1` and only then reads the client IP from `CF-Connecting-IP` (on `0.0.0.0` anyone on the network could forge it); the classification log goes to `/tmp` (`CLASSIFICATION_LOG=/tmp/demo_log.jsonl`), so student input never lands in `docs/`.
+8. Demo data: separate database `smart_spend_demo` (`POSTGRES_DB=smart_spend_demo`), seeded with the seed script before the demo and dropped afterwards. No `--wipe-others` flag; the dev DB is never touched.
+9. bcrypt cost stays 12 (a registration wave queues a few seconds; accepted).
+10. Secrets: fresh `JWT_SECRET` in the git-ignored `.env`; the OpenAI key stays server-side; `build/web` is checked for the key prefix before the demo; nothing secret is committed.
+11. Mobile layout: Julian checks dashboard, form, mood card and analytics in Chrome DevTools (iPhone SE, 375×667). Known suspects: `_ExpenseTile` trailing row (amount plus two icon buttons, about 170 px, `main.dart:228`) squeezes the title; a long comment next to the 100 px avatar makes the mood card tall. Likely fixes: smaller avatar below 400 px width, edit/delete in a popup menu.
+12. Shutdown after the demo: Ctrl+C on cloudflared, stop the server, drop `smart_spend_demo`. Fallback if the tunnel fails: demo on the laptop as planned.
+Effort: same origin plus tests 35 min; tunnel 10; QR 5; rate limit, timeout, demo mode, tests 35; demo DB 10; mobile check plus fixes 15; rehearsal on Julian's phone over mobile data 10. Skip order if time runs out: mobile fixes (not the check), then the demo DB step (drop by hand), then the QR code (show the URL).
+Out of scope: `/api` prefix, CORS restriction (open point 7), shelf server in Compose, lower bcrypt cost, `--wipe-others`.
+Done:
+1. `server_app`: `dart analyze lib test bin` clean, `dart test` all green (show output).
+2. `flutter_application`: `flutter analyze` clean, `flutter test` all green (show output).
+3. Test names for: static file served without token; `/expenses` without token still 401 with `STATIC_DIR` set; no change without `STATIC_DIR`; 429 with `Retry-After` on the 4th `/classify` within a minute; separate limits per user; global cap; LLM timeout gives 500; `CF-Connecting-IP` used only in demo mode; `/chat` absent in demo mode.
+4. Local development still works without `--dart-define` (show it).
+5. (Julian) App usable over the tunnel from his phone on mobile data; 429 message after four parses within a minute.
+6. No secret in `git diff` or `build/web` (show the `rg` output).
+7. AI log entry appended; `current_state.md` updated.
+
 **Phase 1 – parallel:**
 
 - Agent A: web interface redesign (Flutter only).
