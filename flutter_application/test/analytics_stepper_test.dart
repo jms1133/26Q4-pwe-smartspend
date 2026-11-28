@@ -175,17 +175,27 @@ void main() {
         reason: category,
       );
     }
-    final largest = expected.entries.reduce(
-      (a, b) => a.value.abs() >= b.value.abs() ? a : b,
-    );
     final rows = find.byWidgetPredicate(
       (w) =>
           w.key is ValueKey<String> &&
           (w.key! as ValueKey<String>).value.startsWith('delta-'),
     );
+    final shown = [
+      for (final w in tester.widgetList(rows))
+        (w.key! as ValueKey<String>).value.substring('delta-'.length),
+    ];
+    final magnitudes = [for (final c in shown) expected[c]!.abs()];
+
+    expect(shown.toSet(), expected.keys.toSet());
     expect(
-      (tester.widget(rows.first).key! as ValueKey<String>).value,
-      'delta-${largest.key}',
+      magnitudes,
+      [...magnitudes]..sort((a, b) => b.compareTo(a)),
+      reason: 'rows sorted by absolute change, largest first: $shown',
+    );
+    expect(
+      expected.values.any((c) => c < 0) && expected.values.any((c) => c > 0),
+      isTrue,
+      reason: 'the seed has both signs, so a signed sort would differ',
     );
   });
 

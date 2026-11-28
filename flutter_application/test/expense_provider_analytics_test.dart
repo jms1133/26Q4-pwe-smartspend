@@ -35,6 +35,9 @@ void main() {
   // Anchor "now" to a fixed date so all month math is deterministic.
   final now = DateTime(2026, 3, 15);
 
+  // 23:30 UTC on 30 November: still November in UTC, December in Berlin.
+  final lateNovemberUtc = DateTime.utc(2026, 11, 30, 23, 30);
+
   Future<ExpenseProvider> providerWith(List<Expense> expenses) async {
     final provider = ExpenseProvider(_FakeDefaultApi(expenses));
     await provider.loadExpenses();
@@ -230,11 +233,14 @@ void main() {
     });
 
     test('month getters bucket by local time, not UTC', () async {
-      // 23:30 UTC on 30 November is 00:30 on 1 December in Berlin.
-      final lateUtc = DateTime.utc(2026, 11, 30, 23, 30);
-      final local = lateUtc.toLocal();
+      final local = lateNovemberUtc.toLocal();
       final provider = await providerWith([
-        _expense(id: 1, category: 'food', amount: 10, timestamp: lateUtc),
+        _expense(
+          id: 1,
+          category: 'food',
+          amount: 10,
+          timestamp: lateNovemberUtc,
+        ),
       ]);
       final month = DateTime(local.year, local.month);
 
@@ -245,11 +251,34 @@ void main() {
       });
       expect(provider.oldestMonth, month);
       expect(provider.spendByMonth(months: 1, now: month).values.single, 10);
-      if (local.timeZoneOffset > Duration.zero) {
-        expect(month, DateTime(2026, 12));
-        expect(provider.currentMonthTotal(now: DateTime(2026, 11)), 0);
-      }
     });
+
+    // The local-time rule only changes the month when the machine is east
+    // of UTC (Berlin: 23:30 UTC on 30 Nov is 00:30 on 1 Dec). Elsewhere this
+    // test is reported as skipped, with the reason below; run it with
+    // `TZ=Europe/Berlin flutter test` to cover it.
+    test(
+      'east of UTC, 23:30 UTC on 30 November counts in December',
+      () async {
+        final provider = await providerWith([
+          _expense(
+            id: 1,
+            category: 'food',
+            amount: 10,
+            timestamp: lateNovemberUtc,
+          ),
+        ]);
+
+        expect(provider.currentMonthTotal(now: DateTime(2026, 12)), 10);
+        expect(provider.currentMonthTotal(now: DateTime(2026, 11)), 0);
+        expect(provider.oldestMonth, DateTime(2026, 12));
+      },
+      skip: lateNovemberUtc.toLocal().month == 12
+          ? false
+          : 'needs a time zone east of UTC (e.g. TZ=Europe/Berlin); '
+                'this machine has '
+                '${lateNovemberUtc.toLocal().timeZoneName}',
+    );
 
     test(
       'spendByCategoryForMonth sums one month and sorts descending',
