@@ -37,14 +37,44 @@ tests (`7f47898`). Live test against gpt-6-luna (six texts × 2, twice):
 verdicts span −2..+2, stable within one step; prompt line against reusing
 example wording (`ef44816`).
 
-Checkpoint 3 done (commit after `ef44816`, Julian to review):
-`lib/models/mood.dart`, `mood` and `latestVerdictComment` getters, form
-sends the parsed verdict on create and `existing.verdict` on edit; tests
-`mood_test.dart`, `expense_provider_mood_test.dart`,
-`expense_form_verdict_test.dart`.
+Checkpoint 3 done and reviewed (`451e754`): `lib/models/mood.dart`, `mood`
+and `latestVerdictComment` getters, form verdict on create/edit. Review
+follow-ups: `5908338` (mood with < 10 verdicts test; verdict 400 tests incl.
+40000 and PUT body check), `7f0e4c8` (classification log gitignored +
+untracked, `docs/classification_log.sample.jsonl`, documentation.md note).
 
-Next: checkpoint 4 (avatar, theme, placement; blocked on images), then 5
-(docs, AI log Entry 13).
+Checkpoint 4 (plan changed by Julian: real images included), committed:
+- `c790a03`: brief decision 9 updated; `lib/widgets/hamster_avatar.dart`
+  (mapping, `FilterQuality.none`, integer snap to the 100 px grid,
+  Semantics), `lib/widgets/mood_card.dart` (above `_TotalBanner`, empty
+  dashboard line), `lib/theme/hamster_palette.dart` (seeds, cached schemes),
+  app seed hamster orange, login avatar, `assets/hamster/` in pubspec,
+  `test/hamster_widgets_test.dart`; all moods → `hamster_0.png` (already the
+  processed 100×100 file).
+- `51c7698`: m2/m1/p1/p2 added, real mapping −2 m2, −1 m1, 0 `hamster_0`,
+  +1 p1, +2 p2; test checks five distinct files, each 100×100.
+- Image facts for the report: originals untouched (2048×2048 RGBA) in
+  `../hamster_originals/`; all five have a real alpha channel (corners
+  transparent, ~0.5–0.7 % partial alpha at edges, no solid/checkerboard
+  background); grid pitch 20.48 px → native 100×100 for all five; tools:
+  stdlib Python in `tools/` (`downscale.py` block-centre sampling,
+  `alpha_check.py`, `grid.py`, `pitch.py`, shared `pngio.py`; no
+  PIL/ImageMagick available); `python3 tools/downscale.py <dir>` reproduces
+  all five assets byte-identical; non-uniform blocks m2 33, m1 19, 0 29,
+  p1 22, p2 53 of 10000; p2 keeps 5 partial-alpha pixels.
+- Screenshots `docs/screenshots/mood_{m2,m1,0,p1,p2}.png` (900×700,
+  dashboard per state). The headless-Chrome screenshot script was not
+  kept.
+- Done: screenshots and cleanup (test users `moodshot`/`testhamster`
+  deleted with their categories, ports 8082/5000 stopped, `/tmp/hamster/`
+  removed).
+
+Next: (1) Julian reviews checkpoint 4; (2) checkpoint 5 (docs, AI log
+Entry 13).
+
+## Temporary data to clean up (not committed)
+
+None.
 
 ## Next steps (in order, presentation on 1 December)
 
@@ -65,14 +95,8 @@ Future work: `docs/development-plan.md`, "Priority order after Phase 0".
    (docs-only agent, don't touch it otherwise).
 3. SonarQube reports invalid UTF-8 in `docs/documentation.md` (line 16) and
    `docs/ai_logs.md` (line 45).
-4. Step 9 open items: (b) `flutter_application/assets/hamster/`
-   untracked with only `hamster_0.png` (2048 px, anti-aliased): checkpoint 4
-   needs all five, then measure grid, nearest-neighbour downscale, corner
-   flood fill, show Julian before committing; (c) test-run lines in
-   `docs/classification_log.jsonl` restored, not committed; proposal to
-   gitignore it with a curated sample file is with Julian; (d) one
-   near-copy of the −2 example („zweimal nachgezählt") remained in the
-   rerun.
+4. Step 9 open items: (d) one near-copy of the −2 example („zweimal
+   nachgezählt") remained in the rerun; prompt left as is (Julian).
 5. Local dev DB: if it was still at schema 1, the next server start applies
    migration 002 and wipes its expenses/categories; register a user again
    afterwards. Julian's local `.env` has a random `JWT_SECRET`.
@@ -96,6 +120,10 @@ Future work: `docs/development-plan.md`, "Priority order after Phase 0".
     synonyms rely on the AI prompt and user review.
 
 ## Last verification run
+
+Step 9 checkpoint 4 (2026-11-28, `51c7698`): `flutter analyze` clean,
+`flutter test` 90/90. Server unchanged since `5908338` (verdict group 7/7,
+`dart analyze` clean).
 
 Step 9 checkpoint 3 (2026-11-28): `flutter analyze` clean, `flutter test`
 70/70. Server at `ef44816`: `dart analyze lib test bin` clean, `dart test`
