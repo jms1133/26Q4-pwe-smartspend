@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/app_services.dart';
@@ -37,10 +39,16 @@ void main() {
       });
     }
 
-    test('every mood has an asset under assets/hamster/', () {
+    test('every mood has its own existing file on the shared canvas', () {
       expect(hamsterAssets.keys, unorderedEquals(Mood.values));
+      expect(hamsterAssets.values.toSet(), hasLength(Mood.values.length));
       for (final path in hamsterAssets.values) {
         expect(path, startsWith('assets/hamster/'));
+        final bytes = File(path).readAsBytesSync();
+        // PNG IHDR: width and height are big-endian at bytes 16 and 20.
+        final header = ByteData.sublistView(bytes, 16, 24);
+        expect(header.getUint32(0), hamsterGrid, reason: path);
+        expect(header.getUint32(4), hamsterGrid, reason: path);
       }
     });
 

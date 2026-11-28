@@ -9,11 +9,11 @@ const hamsterGrid = 100;
 /// The image for each mood. Swapping the art only means replacing these
 /// files in `assets/hamster/`.
 const hamsterAssets = <Mood, String>{
-  Mood.despairing: 'assets/hamster/hamster_0.png',
-  Mood.grumpy: 'assets/hamster/hamster_0.png',
+  Mood.despairing: 'assets/hamster/hamster_m2.png',
+  Mood.grumpy: 'assets/hamster/hamster_m1.png',
   Mood.neutral: 'assets/hamster/hamster_0.png',
-  Mood.content: 'assets/hamster/hamster_0.png',
-  Mood.proud: 'assets/hamster/hamster_0.png',
+  Mood.content: 'assets/hamster/hamster_p1.png',
+  Mood.proud: 'assets/hamster/hamster_p2.png',
 };
 
 /// Short label for [mood], shown next to the avatar and read by screen
