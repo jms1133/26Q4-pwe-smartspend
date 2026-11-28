@@ -763,3 +763,28 @@ Phase 0 runs as one sequential session. One subsection per step, each using the 
 - **Open questions:**
   - Editing amount or category after parsing does not update the verdict (documented limitation).
   - Seed script next: fixed verdicts so alice is proud and bob is despairing.
+
+## Entry 14 – Seed script with demo data (2026-11-28, feature/seed-demo)
+- **Goal:** One command fills a database with the demo users `alice` (Pfennig Fuchser proud) and `bob` (despairing), with fixed verdicts and comments, so the presentation never depends on the LLM (Step 10 brief in `docs/development-plan.md`).
+- **Key prompts:** Julian's requirements: two fictional users with known passwords hashed like the app; about 15 expenses each, newest 10 verdicts decide the mood; fixed verdicts and comments written directly into the DB, never `/classify`; timestamps over the last 3-4 weeks; idempotent, only alice and bob; configurable target DB for the later `smart_spend_demo`; one documented command, never in CI or at startup; a test for the moods. Additions on approval: real umlauts in `demo_data.json` (app content), ae/oe/ue only in docs; passwords overridable via `SEED_ALICE_PASSWORD` / `SEED_BOB_PASSWORD` or flags, and the live-demo brief requires non-public passwords; existing register tests must pass unchanged; show the psql command for `demotest` before running it.
+- **AI output:**
+  - Refactor (`da8b736`): `lib/auth/user_store.dart` with `createUserWithDefaults(tx, username, passwordHash)` (user INSERT plus copy of the 9 default categories) and `passwordLengthError` (8-72 bytes UTF-8). `registerHandler` calls both; response codes and messages unchanged.
+  - Seed (`3b94444`): `server_app/seed/demo_data.json` (2 × 15 expenses, German, newest first, `daysAgo` 1-26 plus `time`). alice: newest 10 `2,2,1,2,2,1,2,2,1,2` (average 1.7), older 5 `-1,0,-2,1,0`. bob: newest 10 `-2,-2,-1,-2,-2,-1,-2,-2,-2,-1` (average -1.7), older 5 `1,2,0,1,-1`. `lib/seed/demo_seed.dart`: `DemoData`/`DemoExpense` with validation (FormatException before any write), `resolveSeedPasswords` (flag > env > default, same length rule), `seedDemoData` (bcrypt hashes before the transaction; one `runTx`: `DELETE FROM users WHERE lower(username) = ANY(@names)` with cascade, `createUserWithDefaults`, `findOrCreateCategory`, expense INSERT with explicit `timestamp`). `bin/seed.dart`: `args` options `--database`, `--alice-password`, `--bob-password`, `--data`; config from env over repo-root `.env`; bcrypt cost from `AuthConfig.fromEnvironment`; pool via `openExpenseDatabase` (applies migrations).
+  - Docs: Step 10 brief and a password note in the live-demo brief (decision 8) (`7aaf9cb`); seed command in `CLAUDE.md`.
+- **Alternatives considered:**
+  - Data as a Dart constant: rejected, the Flutter test reads the same JSON file.
+  - Seeding through the HTTP API: rejected, `POST /expenses` sets `timestamp` to `now()` and the register limit counts every call.
+  - Hashing inside the transaction: rejected, bcrypt at cost 12 would hold the locks for that time.
+  - Seed at server startup or in a migration: rejected by the requirements.
+- **Problems and corrections:**
+  - The first `git commit` of the brief ran in `server_app/` (shell cwd) and failed with a pathspec error; rerun from the repo root.
+- **Verification:**
+  - `server_app`: `dart analyze lib test bin` No issues found; `dart test` 152/152 (136 before + 16 in `test/demo_seed_test.dart`). Existing register tests unchanged (no diff under `test/` in `da8b736`).
+  - `flutter_application`: `flutter analyze` No issues found; `flutter test` 94/94 (90 + 4 in `test/demo_seed_mood_test.dart`).
+  - New server tests: data file (15 each, newest first with distinct days, umlauts intact, out-of-range verdict rejected); `resolveSeedPasswords` (defaults, env and flag precedence, too short, too long); `seedDemoData` (login with default passwords, overridden passwords replace defaults, 15 expenses with verdict, comment and timestamp in the last 28 days, verdict and title order equals JSON, 9 default categories, second run new ids and 2 users, `carol` untouched, failure rolls back).
+  - New client tests: seed file has 15 each; seeded alice proud; seeded bob despairing; speech bubble shows the newest seeded comment (expenses fed oldest first, so the provider's timestamp sort is exercised).
+  - Dev DB, two runs of `dart run bin/seed.dart`: alice 15, bob 15 (9 categories each), verdicts newest first as in the JSON, timestamps 2026-11-02 to 2026-11-27; `demotest` (id 6, 2 expenses) unchanged.
+  - `rg seed` in `ci.yml`, `bin/server.dart`, `lib/server.dart`, `migrations/`: only SQL comments.
+- **Open questions:**
+  - `bin/seed.dart` has no test (like `bin/server.dart`); it may lower new coverage in SonarQube.
+  - Removal of `demotest` pending Julian's OK on the psql command.
