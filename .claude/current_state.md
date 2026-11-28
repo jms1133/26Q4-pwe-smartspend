@@ -3,7 +3,7 @@
 > What a new session needs to resume: branches, current step, next steps,
 > open points, last verification. Imported by `CLAUDE.md` (rule 12).
 > Decisions per step: briefs in `docs/development-plan.md`. What was done and
-> why: `docs/ai_logs.md` (Entries 1–12; Entry 13 for Step 9 pending). Julian's reflections:
+> why: `docs/ai_logs.md` (Entries 1–13). Julian's reflections:
 > `docs/ai_engineering_journal.md` (9 entries, never edited by Claude).
 
 ## Done so far
@@ -22,9 +22,9 @@ Step 8 login UI: Entry 12, merged as PR #19.
   bypass (`enforce_admins: false`). Demo fallback: tag `pre-login` on
   `715d9e0`; see open point 8. Remote branches `feature/login-ui` and
   `chore/state-after-login-ui` are merged but still on GitHub.
-- `feature/hamster-mood` from `2b44749`: Step 9, local only, not pushed.
-  Rebased on 2026-11-28 to fix the commit author (GitHub noreply
-  address); hashes below are the new ones.
+- `feature/hamster-mood` from `2b44749`: Step 9, pushed, PR #21 open at
+  `ae48a0e`. Rebased on 2026-11-28 to fix the commit author (GitHub
+  noreply address); hashes below are the new ones.
 
 ## Current step
 
@@ -67,14 +67,23 @@ Checkpoint 4 (plan changed by Julian: real images included), committed:
   kept.
 - Done: screenshots and cleanup (test users `moodshot`/`testhamster`
   deleted with their categories, ports 8082/5000 stopped, `/tmp/hamster/`
-  removed).
+  removed); `ae48a0e` (screenshots + `tools/` scripts).
+- Reviewed and accepted by Julian.
 
-Next: (1) Julian reviews checkpoint 4; (2) checkpoint 5 (docs, AI log
-Entry 13).
+Done items 5 and 6 (Julian): Chrome end-to-end passed (neutral avatar for
+a fresh user, mood changes after parsed expenses, editing keeps the
+verdict, mood doesn't carry over between users); PR #21 CI green, SonarQube
+quality gate OK (new coverage 91.8 %, duplication 1.1 %).
+
+Next: checkpoint 5 in progress (plan rename, character-design section in
+`docs/documentation.md`, AI log Entry 13), then Julian's review, commit,
+merge PR #21.
 
 ## Temporary data to clean up (not committed)
 
-None.
+- Test user `demotest` (with a few expenses) in the local dev DB, from
+  Julian's Chrome end-to-end test. Kept for now (Julian); delete before the
+  seed script runs.
 
 ## Next steps (in order, presentation on 1 December)
 
@@ -94,7 +103,9 @@ Future work: `docs/development-plan.md`, "Priority order after Phase 0".
 2. `README.md` is a copy of `CLAUDE.md`; rewrite as a project README
    (docs-only agent, don't touch it otherwise).
 3. SonarQube reports invalid UTF-8 in `docs/documentation.md` (line 16) and
-   `docs/ai_logs.md` (line 45).
+   `docs/ai_logs.md` (line 45). Recent sections write umlauts as ae/oe/ue;
+   the docs-only agent converts them to real umlauts in one pass, then
+   checks that all docs are valid UTF-8 and contain no U+FFFD (�).
 4. Step 9 open items: (d) one near-copy of the −2 example („zweimal
    nachgezählt") remained in the rerun; prompt left as is (Julian).
 5. Local dev DB: if it was still at schema 1, the next server start applies
@@ -120,6 +131,10 @@ Future work: `docs/development-plan.md`, "Priority order after Phase 0".
     synonyms rely on the AI prompt and user review.
 
 ## Last verification run
+
+Step 9 checkpoint 5 (2026-11-28, docs only, on `ae48a0e`): `dart analyze
+lib test bin` clean, `dart test` 136/136; `flutter analyze` clean,
+`flutter test` 90/90.
 
 Step 9 checkpoint 4 (2026-11-28, `51c7698`): `flutter analyze` clean,
 `flutter test` 90/90. Server unchanged since `5908338` (verdict group 7/7,

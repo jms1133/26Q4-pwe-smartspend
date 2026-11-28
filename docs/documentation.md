@@ -76,7 +76,9 @@ Tabelle `expenses` (PostgreSQL): `id` (PK, `GENERATED ALWAYS AS IDENTITY`), `use
 (FK auf `users`, `ON DELETE CASCADE`), `category_id`, `title`,
 `subcategory` (optional), `description` (optional), `amount` (`NUMERIC(12, 2)`, exakte
 Cent-Betraege; in der API weiterhin `number`, Umrechnung nur im Handler),
-`timestamp` (`TIMESTAMPTZ`, Default `now()`; in der API als ISO-8601 in UTC).
+`timestamp` (`TIMESTAMPTZ`, Default `now()`; in der API als ISO-8601 in UTC),
+`verdict` (seit Migration `003_expense_verdict.sql`: `SMALLINT`, optional,
+`CHECK (verdict BETWEEN -2 AND 2)`; Bewertung durch Pfennig Fuchser, siehe Abschnitt 3.6).
 Der zusammengesetzte Fremdschluessel `(user_id, category_id) -> categories (user_id, id)`
 verhindert, dass eine Ausgabe auf die Kategorie eines anderen Nutzers zeigt. Die API
 liefert weiterhin den Kategorienamen (per `JOIN`), das `Expense`-Schema blieb gleich.
@@ -97,14 +99,15 @@ Freitext-String, der serverseitig gegen die `categories`-Tabelle find-or-create
 Freitext-Zusatz: eine feinere Gruppierung unterhalb der stabilen Oberkategorie
 (z. B. Casino -> `entertainment`/`gambling`), die die KI beim Klassifizieren
 optional mitliefert (siehe Journal 8). `description` beherbergt den optionalen
-**KI-Kommentar**: ein kurzer, lustiger Einzeiler aus Sicht eines
-Finanzberaters (siehe Journal 9) - frei editierbar, Feld bleibt
-general-purpose.
+**KI-Kommentar**: ein kurzer, lustiger Einzeiler, seit Step 9 in der Stimme von
+Pfennig Fuchser (vorher "Finanzberater", siehe Journal 9) - frei editierbar, Feld
+bleibt general-purpose. `verdict` ist ein optionaler Integer von -2 bis +2; fehlt er,
+wurde die Ausgabe nicht von der KI bewertet (manuelle Eingabe).
 
 **Forschungs-Log (nur Dokumentation):** `docs/classification_log.jsonl` haelt
 pro `/classify`-Aufruf eine JSON-Zeile fest (Eingabe, bekannte Kategorien, rohe
-Modellantwort, geparstes Ergebnis inkl. `parsed_subcategory` und
-`parsed_description`, `was_new_category`). Es ist **kein** Nutzer-Feature und
+Modellantwort, geparstes Ergebnis inkl. `parsed_subcategory`,
+`parsed_description` und `parsed_verdict`, `was_new_category`). Es ist **kein** Nutzer-Feature und
 wird **nicht** in der App-DB gespeichert; es dient allein der Analyse des
 Modellverhaltens fuer diese Ausarbeitung (vgl. Journal 7, 8, 9). Seit Step 9
 ist die Datei in `.gitignore`; ein kuratierter Auszug liegt in
@@ -213,6 +216,105 @@ sich geaendert hat. Sonst koennte eine als `alice` gestartete Anfrage nach dem L
   (1 Stunde) begrenzt den Schaden. Fuer Android ist spaeter `flutter_secure_storage`
   hinter demselben `TokenStore`-Interface vorgesehen.
 
+### 3.6 Charakter: Pfennig Fuchser
+
+**Figur.** Pfennig Fuchser ist ein pensionierter Hamster-Buchhalter: grummelig, aber
+liebenswert. Er zaehlt alles zweimal und ist besessen vom Sparen, aber nicht geizig:
+Geld ist zum guten Leben da, nur nicht zum Verschwenden. Aussen grummelig, innen
+weich; er lobt nie direkt ("good job" ist tabu), sondern gibt widerwillig zu, dass
+etwas vernuenftig war. Er kritisiert den Kauf, nie die Person, und antwortet in der
+Sprache des Nutzers. Die Persona steht als Daten in `server_app/lib/services/ai_service.dart`
+(Klasse `Persona`, Liste `personas` mit einem Eintrag, `defaultPersona`), damit weitere
+Persoenlichkeiten spaeter nur neue Eintraege sind.
+
+**Taschenrechner statt Muenze.** Er haelt einen Taschenrechner, keine Muenze und
+keinen Geldsack. Der Taschenrechner passt zu einem Buchhalter; eine Muenze stuende
+nur fuer Gier. Pfennig Fuchser geht es ums Sparen und um die Genauigkeit seines
+Berufs, nicht darum, reich zu werden; das passt zu "zaehlt alles zweimal" und
+"sparsam, nicht geizig". Der Taschenrechner kommt auch in seinen Texten vor (z. B. die feste
+Zeile "Nothing to judge yet. My calculator is ready.").
+
+**Verdict.** Derselbe `/classify`-Aufruf liefert neben Kategorie und Kommentar ein
+`verdict` von -2 (Verschwendung) bis +2 (vernuenftig, Sparen, Gesundheit, Zukunft);
+es gibt keine zusaetzliche Anfrage. Bewertet wird die Ausgabe in Bezug aufs Sparen,
+nie die Person. Der Prompt enthaelt je Stufe ein Beispiel, deutsch und englisch
+gemischt, jeder Kommentar passend zu seinem Verdict (Beispiele praegen das Modell
+staerker als Regeln, Journal 9). Nach dem Live-Test gegen gpt-6-luna kopierte das
+Modell Formulierungen aus den Beispielen; seitdem steht nach den Beispielen: "The
+examples show tone only; never reuse their wording". Das Parsen ist defensiv: nur ein
+Integer -2..2 (oder ein ganzzahliger Double wie `1.0`) wird uebernommen, alles andere
+wird `null`; ein unbrauchbares Verdict kostet das Verdict, nie die Ausgabe. Der Server
+lehnt beim Anlegen und Aendern Werte ausserhalb -2..2 mit `400` ab; der `CHECK` in der
+Datenbank ist nur die letzte Sicherung, damit ein falscher Wert nie ein `500` wird.
+
+**Stimmung.** `moodFromVerdicts` (`flutter_application/lib/models/mood.dart`) bildet
+den Durchschnitt `a` der neuesten hoechstens 10 Verdicts (Ausgaben ohne Verdict
+zaehlen nicht; keine Verdicts = neutral):
+
+| Durchschnitt | Stimmung | Bild |
+|---|---|---|
+| `a <= -1,2` | despairing | `hamster_m2.png` |
+| `-1,2 < a < -0,4` | grumpy | `hamster_m1.png` |
+| `-0,4 <= a <= 0,4` | neutral | `hamster_0.png` |
+| `0,4 < a < 1,2` | content | `hamster_p1.png` |
+| `a >= 1,2` | proud | `hamster_p2.png` |
+
+Verglichen wird in Ganzzahlen (`5 * Summe` gegen `-6 * n` usw.), weil `-1,2` als
+`double` nicht exakt darstellbar ist und eine Summe genau auf der Grenze sonst auf
+der falschen Seite landen koennte. `ExpenseProvider.mood` sortiert nach `timestamp`
+absteigend, bei Gleichstand nach `id`, weil die Listenreihenfolge nicht verlaesslich
+ist (`addExpense` haengt hinten an). Der Provider haelt nur die Daten des angemeldeten
+Nutzers, und `clear()` leert sie beim Logout; die Stimmung ist daher pro Nutzer, ohne
+zusaetzlichen Filter.
+
+**Warum keine Wut.** Die Skala endet unten bei "verzweifelt", nicht bei "wuetend".
+Wut wuerde sich gegen den Nutzer richten, Verzweiflung richtet sich gegen die
+Ausgabe; das passt zur Regel "nie beleidigend" und zum weichen Kern der Figur. Deshalb
+haben auch die Farben kein Rot: jede Stimmung hat einen eigenen Seed fuer
+`ColorScheme.fromSeed` aus seinem Outfit (Westenbraun, gedaempftes Braun-Orange,
+Fell-Orange, Oliv, Schirmmuetzen-Gruen; `lib/theme/hamster_palette.dart`). Die Karte
+nutzt `primaryContainer`/`onPrimaryContainer` des jeweiligen Schemas fuer lesbaren
+Kontrast und blendet per `AnimatedContainer` in 400 ms um.
+
+**Darstellung.** Die `MoodCard` (`lib/widgets/mood_card.dart`) steht oben im
+Dashboard ueber der Summe: Avatar, Name, Stimmungs-Label und eine Sprechblase mit dem
+Kommentar der neuesten bewerteten Ausgabe. Die Stimmung ist nie nur ueber Bild oder
+Farbe erkennbar: das Label steht immer daneben, und `HamsterAvatar` hat ein
+`Semantics`-Label fuer Screenreader (Barrierefreiheit). Ohne Ausgaben zeigt das
+Dashboard die neutrale Karte und eine feste Zeile in seiner Stimme; die Login-Maske
+zeigt den neutralen Avatar ueber dem Titel.
+
+**Pixel-Art.** Die fuenf Originale (2048 x 2048 px, RGBA mit echtem Alphakanal) liegen
+ausserhalb des Repos. Das Pixelraster wurde gemessen (20,48 px pro Bildpixel) und jedes
+Bild per Nearest-Neighbour (Abtastung der Blockmitte, keine Glaettung) auf das native
+Raster von 100 x 100 px verkleinert. Die Skripte liegen in `tools/` (nur
+Python-Standardbibliothek: `downscale.py`, `pitch.py`, `grid.py`, `alpha_check.py`,
+`pngio.py`); `python3 tools/downscale.py <ordner>` erzeugt die fuenf Assets
+byte-identisch neu. In der App rendert `HamsterAvatar` mit `FilterQuality.none` und
+rundet die Groesse auf ganze Vielfache von 100 px ab, damit jedes Bildpixel ein
+gleich grosses Quadrat bleibt.
+
+**Bekannte Grenzen.**
+- Das Verdict entsteht nur beim KI-Parsen. Aendert der Nutzer danach Betrag oder
+  Kategorie im Formular, bleibt das Verdict unveraendert (wie der Kommentar). Erst ein
+  erneutes Parsen ersetzt es.
+- Manuell erfasste Ausgaben haben kein Verdict und beeinflussen die Stimmung nicht.
+- `PUT` ersetzt die Ausgabe vollstaendig: ohne `verdict` im Body wird es geloescht
+  (so in `api.yaml` beschrieben). Das Bearbeitungsformular schickt das bestehende
+  Verdict deshalb mit.
+- Die Stimmung bewertet nur die letzten 10 Bewertungen; Budgets und Sparziel fliessen
+  noch nicht ein (Ausblick).
+
+**Screenshots** (Dashboard je Stimmung):
+
+| despairing | grumpy | neutral |
+|---|---|---|
+| ![despairing](screenshots/mood_m2.png) | ![grumpy](screenshots/mood_m1.png) | ![neutral](screenshots/mood_0.png) |
+
+| content | proud |
+|---|---|
+| ![content](screenshots/mood_p1.png) | ![proud](screenshots/mood_p2.png) |
+
 ## 4. Umsetzung nach Phasen
 
 - **Phase 1  API-Vertrag:** `Expense`/`ExpenseInput`-Schemata, Kategorien-Enum,
@@ -265,6 +367,11 @@ sich geaendert hat. Sonst koennte eine als `alice` gestartete Anfrage nach dem L
   Bearer-Token per Getter im generierten Client, `AuthGate` (Ladeindikator, Login,
   Dashboard), Login/Registrierung in einer Maske, Benutzername und Logout in der
   AppBar, `401` beendet die Sitzung (siehe Abschnitt 3.5). 48 Frontend-Tests.
+- **Pfennig Fuchser (Step 9, PoC):** `verdict` im API-Vertrag und Migration
+  `003_expense_verdict.sql`, Persona und Verdict im `/classify`-Prompt, defensives
+  Parsen, Validierung in den Handlern; im Client Stimmung aus den letzten 10 Verdicts,
+  `MoodCard` und `HamsterAvatar` mit fuenf Pixel-Art-Bildern, Farbschema je Stimmung
+  (siehe Abschnitt 3.6). 136 Backend-Tests, 90 Frontend-Tests.
 
 ## 5. Entwurfsentscheidungen (Auswahl)
 
@@ -307,14 +414,26 @@ Kurzfassung:
    zusammengesetzte Fremdschluessel `(user_id, category_id)` fremde Kategorien auf
    Datenbankebene. PostgreSQL-Row-Level-Security waere eine weitere Schicht, ist aber
    nicht im Umfang. Details und bekannte Grenzen in Abschnitt 3.5.
+9. **Persoenlichkeit mit Grenzen:** Pfennig Fuchser bewertet Ausgaben, nie Menschen;
+   die Stimmungsskala endet bei "verzweifelt" statt "wuetend" und hat kein Rot. Das
+   Verdict kommt aus demselben KI-Aufruf wie die Klassifizierung, die Stimmung wird
+   im Client aus bereits geladenen Daten berechnet (wie die Analytics, Entscheidung 5).
+   Details in Abschnitt 3.6.
 
 ## 6. Qualit�tssicherung
 
-- **Automatische Tests:** Backend `dart test` (111, inkl. Server-CRUD, Betraege und Kategorien gegen PostgreSQL, Migrationen, DB-Konfiguration, AI-Parsing
+- **Automatische Tests:** Backend `dart test` (136, inkl. Verdict-Parsing, Migration 003 und Verdict-Handler, Server-CRUD, Betraege und Kategorien gegen PostgreSQL, Migrationen, DB-Konfiguration, AI-Parsing
   mit Unterkategorien und KI-Kommentar, Kategorien-Handler, Registrierung/Login,
   JWT-Varianten, CORS, Rate-Limits und Datentrennung zwischen zwei Nutzern); Frontend
-  `flutter test` (48: Provider, Analytics, AuthProvider, TokenStore, Sitzungswechsel
-  und Login-Ablauf als Widget-Tests). Alle gruen.
+  `flutter test` (90: Provider, Analytics, AuthProvider, TokenStore, Sitzungswechsel
+  und Login-Ablauf als Widget-Tests, Stimmungsfunktion mit allen Grenzen,
+  Stimmungs-Getter, Verdict im Formular, Avatar und MoodCard). Alle gruen.
+- **SonarQube Cloud:** analysiert App-Code beider Apps mit Coverage aus `lcov.info`.
+  Ausgeschlossen (`sonar.exclusions` in `sonar-project.properties`) sind unter
+  anderem der generierte Client `openapi/` und `tools/`: dort liegen das
+  OpenAPI-Generator-JAR und die Python-Skripte, mit denen die Hamster-Bilder einmalig
+  aufbereitet wurden. Das ist Build-Werkzeug fuer Bilder, kein App-Code; es laeuft
+  weder im Server noch im Client und hat keine Tests.
 - **Statische Analyse:** `dart analyze` und `flutter analyze` ohne Befunde.
 - **Teststrategie:** Provider-Tests laufen gegen einen `FakeDefaultApi`
   (kein Server/DB n�tig); zeitbasierte Analytics-Methoden erhalten ein

@@ -34,21 +34,23 @@ Expense tracker for the module "Projekt Web-Entwicklung": Flutter client (web, l
 9. **Export:** CSV and PDF of the user's expenses.
 10. **Optional:** analytics drill-down by subcategory.
 
-## Could-have: "Grumpy Uncle" personality
+## Could-have: Pfennig Fuchser personality
 
-The app gets a consistent character: a grumpy uncle who is an accountant by profession. He gives genuinely useful tips, but with a grumpy touch, and he grudgingly approves of good decisions.
+The app gets a consistent character: Pfennig Fuchser, a grumpy but lovable retired hamster accountant (first drafted as a "grumpy uncle"). He gives genuinely useful tips, but with a grumpy touch, and he grudgingly approves of good decisions.
+
+Step 9 (PoC) implemented the persona, the per-expense verdict, a mood from the last 10 verdicts with five image states, and a mood palette without red. Still open from this section: the 0–100 score from budgets and savings target, the savings target, care mechanics (streaks, XP, sleepy/dusty), Rive animation.
 
 - **One persona everywhere:** the persona lives in a single prompt constant in `ai_service.dart`, so the KI-Kommentar and any future AI texts (tips, budget warnings) share the same voice. Keep the existing rule: grumpy, never insulting, same language as the user.
 - **Financial mood score:** a score from 0 to 100 based on good practices, for example staying within budgets, progress toward a savings target, and month-over-month change. Implemented as a Provider getter with an injectable `now`, like the analytics getters, so it is easy to unit test.
 - **Adaptive look:** the app's color shifts from red to green with the score (for example `ColorScheme.fromSeed` with an interpolated seed color and an animated theme transition).
-- **Uncle as a Tamagotchi-like companion:** an original animated character (own design, without the Tamagotchi name or look) that reacts to the mood score, from proud and cheerful at green to dramatically despairing at red. A mood label and a speech bubble with the latest KI-Kommentar always accompany it, so the state is not communicated by color alone (accessibility). Care mechanics: logging expenses regularly "feeds" him; streaks and staying within budget earn XP and level-ups; neglect makes him sleepy and dusty rather than punishing the user. The score-to-state mapping is a pure function, easy to unit test. Animation via a Rive state machine with the score as input, or Lottie / simple image assets as a fallback.
+- **Pfennig Fuchser as a Tamagotchi-like companion:** an original animated character (own design, without the Tamagotchi name or look) that reacts to the mood score, from proud and cheerful at green to dramatically despairing at red. A mood label and a speech bubble with the latest KI-Kommentar always accompany it, so the state is not communicated by color alone (accessibility). Care mechanics: logging expenses regularly "feeds" him; streaks and staying within budget earn XP and level-ups; neglect makes him sleepy and dusty rather than punishing the user. The score-to-state mapping is a pure function, easy to unit test. Animation via a Rive state machine with the score as input, or Lottie / simple image assets as a fallback.
 - **Savings target:** new setting per user, stored on the server (requires an `api.yaml` change).
 - **Dependencies:** web redesign (Phase 1), login (per-user targets) and budgets (Phase 3).
 
 ## Future idea (out of scope for the course): Premium personalities
 
 - A premium version offers more personalities to choose from, including a more aggressive one with dark humour.
-- **Prepare it cheaply now:** build the Grumpy Uncle as one entry in a persona list (for example a `Persona` enum or map of prompt texts) instead of hardcoding it, so adding personalities later is just new data.
+- **Prepare it cheaply now:** build Pfennig Fuchser as one entry in a persona list (done in Step 9: `Persona` class and `personas` list in `ai_service.dart`) (for example a `Persona` enum or map of prompt texts) instead of hardcoding it, so adding personalities later is just new data.
 - **Guardrails for edgier personas:** explicit opt-in, clear labeling, and hard limits in the prompt (no jokes about protected traits, health, or real financial distress).
 
 ## Security
@@ -178,7 +180,7 @@ Done:
 
 In parallel, as a separate docs-only agent: the encoding fix (invalid UTF-8 reported by SonarQube in `docs/documentation.md` and `docs/ai_logs.md`) and the README rewrite.
 
-Future work, after the items above and only if time allows: web interface redesign, configurable server URL and Android build, sync and offline mode, budgets with alerts, CSV/PDF export, Grumpy Uncle personality, shelf server container in Docker Compose.
+Future work, after the items above and only if time allows: web interface redesign, configurable server URL and Android build, sync and offline mode, budgets with alerts, CSV/PDF export, Pfennig Fuchser beyond the Step 9 PoC (score, savings target, care mechanics), shelf server container in Docker Compose.
 
 The phase plan below describes the original parallel split; where it conflicts with this order, this order wins.
 
@@ -274,7 +276,7 @@ Done:
 
 **Phase 5 – Could-have, only if time allows (parallel):**
 
-- Agent G: Grumpy Uncle persona in the AI prompt; savings target, streak and XP fields (`api.yaml` + backend).
+- Agent G: Pfennig Fuchser persona in the AI prompt (done in Step 9); savings target, streak and XP fields (`api.yaml` + backend).
 - Agent H: mood score getter, red-to-green theme, companion character with its states, streak and XP display (Flutter only, after G's `api.yaml` change is merged).
 
 **Agent rules**
