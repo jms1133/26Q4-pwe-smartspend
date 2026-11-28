@@ -172,8 +172,9 @@ Done:
 
 1. Login system backend (feature 2). Core Must-have, comes first to keep a buffer.
 2. Login UI (feature 3).
-3. Seed script with demo data for the presentation.
-4. Documentation (`docs/documentation.md`) and README.
+3. Hamster mood PoC (Step 9, added 2026-11-28; replaces the visual polish slot).
+4. Seed script with demo data for the presentation.
+5. Documentation (`docs/documentation.md`) and README.
 
 In parallel, as a separate docs-only agent: the encoding fix (invalid UTF-8 reported by SonarQube in `docs/documentation.md` and `docs/ai_logs.md`) and the README rewrite.
 
@@ -227,6 +228,32 @@ Done:
 4. (Julian) End-to-end in Chrome: register `alice` → add an expense → reload (still logged in, no login flash) → logout → register `bob` → empty list. Edit the token in DevTools → Application → Local Storage, trigger a request → back to login with the session-expired message.
 5. (Julian) CI on the PR green, including the SonarQube Cloud quality gate.
 6. Brief in this plan; AI log Entry 12; client side of the auth section in `docs/documentation.md` (§3.5) incl. the `localStorage` trade-off; `current_state.md` updated.
+
+**Step 9 – Hamster mood PoC** · branch `feature/hamster-mood` from `main` (`2b44749`). Comes before the seed script; replaces the "visual polish" slot. Timebox: one session.
+Goal: the app gets a character, Pfennig Fuchser, a grumpy but lovable hamster accountant, obsessed with saving, not greedy. Every AI-classified expense gets a verdict, the current user's recent verdicts give a mood, and the dashboard shows Pfennig Fuchser in that mood.
+Agreed decisions:
+1. Contract first. `ExpenseInput` gets an optional `verdict` (`integer`, `minimum: -2`, `maximum: 2`; -2 wasteful … +2 sensible, absent = not classified); `Expense` inherits it via `allOf`, and `/classify` already returns `ExpenseInput`, so no new endpoint. Stop after the `api.yaml` commit until Julian has regenerated `openapi/`.
+2. Migration `003_expense_verdict.sql`: `ALTER TABLE expenses ADD COLUMN verdict SMALLINT CHECK (verdict BETWEEN -2 AND 2)`, nullable, no data deleted. 001 and 002 stay unchanged.
+3. Handlers: `verdict` in `_expenseColumns`, `_rowToExpense`, INSERT and UPDATE. Create and update reject a verdict outside -2..2 with 400; the CHECK is only the backstop, so a bad value never becomes a 500. PUT stays a full replace; the client sends the verdict along. The classification log records `parsed_verdict`.
+4. Persona: a `Persona` class (`id`, `name`, `voice`) and a `const personas` list in `ai_service.dart` with Pfennig Fuchser as its only entry, `defaultPersona` pointing to it. Voice: retired accountant, counts everything twice, secretly soft-hearted, never says "good job" directly, grumpy but never insulting, same language as the user. The `description` rule uses the persona voice instead of the "witty financial advisor"; the verdict rule rates the spending decision with respect to saving, never the person. Few-shot examples: at least one per verdict level (-2, -1, 0, +1, +2), German and English mixed, each comment matching its verdict (Entry 9: examples dominate). The verdict comes from the same `/classify` call, no extra request. The prompt builder becomes `@visibleForTesting`.
+5. Defensive parsing: an `int` in -2..2 is kept; a `double` without fractional part (`1.0`) becomes that int; anything else (missing, `null`, string, fraction, bool, out of range) becomes null, never an exception.
+6. Client form: on create, the verdict comes from the last parse, null if nothing was parsed (manual entry). On edit, the form keeps `existing.verdict`; parsing again in the edit form replaces it. Known limitation (documented like the comment): editing amount or category after parsing does not update the verdict.
+7. Mood: `lib/models/mood.dart`, `enum Mood { despairing, grumpy, neutral, content, proud }` and the pure function `Mood moodFromVerdicts(List<int> verdicts)` over the newest ≤ 10 non-null verdicts. Empty → neutral. Average `a`, compared in integers (`5·sum` against `n`, no float boundary errors): `a ≤ -1.2` despairing; `-1.2 < a < -0.4` grumpy; `-0.4 ≤ a ≤ 0.4` neutral; `0.4 < a < 1.2` content; `a ≥ 1.2` proud.
+8. Provider getters on `ExpenseProvider`: `mood` sorts by `timestamp` DESC, then `id` DESC (list order is not reliable, `addExpense` appends at the end) and takes the first 10 non-null verdicts; `latestVerdictComment` is the `description` of the newest expense with a verdict. The provider only holds the current user's data and `clear()` resets it, so the mood is per user without extra filtering.
+9. Assets: `assets/hamster/hamster_{m2,m1,0,p1,p2}.png`, registered in `pubspec.yaml`. Preparation per image: measure the actual pixel block size, downscale with nearest-neighbour to the native grid (e.g. 128 px if the blocks are 16 px at 2048), then remove the white background by a contiguous flood fill from the corners only (his white fur stays) and check the edges for leftover halo pixels. Julian sees the result before it is committed; the originals stay out of the repo.
+10. `HamsterAvatar(mood, size)` in `lib/widgets/hamster_avatar.dart`: `FilterQuality.none`, integer upscale of the native grid, a `Semantics` label, never shown without a text label. Optional idle bobbing (`AnimationController`, ±3 px) only if time allows, disabled under `MediaQuery.disableAnimations`.
+11. Placement: `MoodCard` in `lib/widgets/mood_card.dart` at the top of the dashboard above `_TotalBanner`: avatar, mood label, speech bubble with `latestVerdictComment` (a fixed line in his voice when there is none). With no expenses the dashboard shows the neutral card plus one empty-state line in his voice. The login screen shows the neutral avatar above the title. New widgets live in `lib/widgets/`, not `main.dart`, so their coverage is measurable.
+12. Theme, light only: seed colour hamster orange (sampled from the PNG) via `ColorScheme.fromSeed`. Each mood has a palette seed (despairing vest brown, grumpy muted brown-orange, neutral orange, content olive, proud visor green; no red, so never "angry"); the card uses `primaryContainer`/`onPrimaryContainer` of that scheme for readable contrast, schemes cached, `AnimatedContainer` 400 ms transition. AppBar not tinted. Dark mode stays future work.
+Out of scope: budgets, savings target, XP and streaks, Rive, premium personalities, dark mode, AppBar tint, seed data (next step: fixed verdicts so alice is proud and bob is despairing), `/classify` tests with a fake `HttpClient`.
+Checkpoints, each followed by a stop for Julian's review: 1. `api.yaml` (stop for regeneration). 2. Migration 003, handlers, persona, prompt, parsing, server tests. 3. Mood function, getters, provider tests. 4. Assets, avatar, mood card, theme, dashboard and login placement, widget tests; blocked until all five images exist. 5. Docs.
+Done:
+1. `server_app`: `dart analyze lib test bin` clean, `dart test` all green (show output).
+2. `flutter_application`: `flutter analyze` clean, `flutter test` all green (show output).
+3. Stop after the `api.yaml` commit respected (commit hash). (Julian) client regenerated.
+4. Test names for: verdict parsing (valid -2..2, `1.0`, missing, out of range 3/-3, wrong type string/fraction/bool); migration 003 (column nullable, CHECK rejects 3); handlers (round-trip, 400 for 3, PUT keeps the verdict); prompt (persona and one example per level); mood (empty → neutral, all five states, every boundary ±0.4/±1.2 exactly and just beyond, only the newest 10, nulls ignored); getters (timestamp order, not list order; after `clear()` and loading bob's data the mood is bob's); widgets (avatar shows the right asset and label per state, dashboard mood card and empty-state line, login avatar).
+5. (Julian) End-to-end in Chrome: classify a sensible and a wasteful expense, watch the mood change.
+6. (Julian) CI green including the SonarQube quality gate (new coverage ≥ 80 %).
+7. Brief in this plan; could-have section renamed from "Grumpy Uncle" to Pfennig Fuchser; AI log Entry 13; character-design section in `docs/documentation.md` (traits, why a calculator instead of a coin, why the mood scale avoids anger, the edit limitation).
 
 **Phase 1 – parallel:**
 
