@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/expense_provider.dart';
+import '../util/date_format.dart';
 
 const _categoryColors = <String, Color>{
   'food': Color(0xFFEF5350),
@@ -24,15 +25,6 @@ String _formatEuro(double value) => '${value.toStringAsFixed(2)} €';
 
 String _formatSignedEuro(double value) =>
     '${value < 0 ? '−' : '+'}${_formatEuro(value.abs())}';
-
-const _monthNames = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
-
-/// "November 2026" for the month of [month].
-String monthTitle(DateTime month) =>
-    '${_monthNames[month.month - 1]} ${month.year}';
 
 /// Stateful because of the month stepper: the selected month is screen
 /// state, not app state, so it lives here and not in [ExpenseProvider]. It
@@ -273,7 +265,7 @@ class _ComparisonCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final previous = DateTime(month.year, month.month - 1);
-    final previousName = _monthNames[previous.month - 1];
+    final previousName = monthNames[previous.month - 1];
     final current = provider.currentMonthTotal(now: month);
     final last = provider.lastMonthTotal(now: month);
     final change = provider.monthOverMonthChange(now: month);
@@ -356,7 +348,7 @@ class _ComparisonCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${_monthNames[month.month - 1]} ${_formatEuro(current)}'
+                        '${monthNames[month.month - 1]} ${_formatEuro(current)}'
                         ' · $previousName ${_formatEuro(last)}',
                         key: const Key('comparison-totals'),
                         style: Theme.of(context).textTheme.bodySmall,

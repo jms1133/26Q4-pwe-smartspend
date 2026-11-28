@@ -10,6 +10,7 @@ import 'screens/auth_gate.dart';
 import 'services/api_errors.dart';
 import 'services/token_store.dart';
 import 'theme/hamster_palette.dart';
+import 'widgets/expense_detail_sheet.dart';
 import 'widgets/mood_card.dart';
 
 const _serverUrl = 'http://localhost:8082';
@@ -215,9 +216,11 @@ class _ExpenseTile extends StatelessWidget {
 
   final Expense expense;
 
+  /// Tapping opens the detail sheet; Edit and Delete live there. The
+  /// form is pushed with the tile's context, which stays mounted after the
+  /// sheet has closed.
   @override
   Widget build(BuildContext context) {
-    final provider = context.read<ExpenseProvider>();
     return ListTile(
       title: Text(expense.title),
       subtitle: Text(
@@ -225,28 +228,18 @@ class _ExpenseTile extends StatelessWidget {
             ? expense.category
             : '${expense.category} · ${expense.subcategory}',
       ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            '${expense.amount.toStringAsFixed(2)} €',
-            style: Theme.of(context).textTheme.titleMedium,
+      trailing: Text(
+        '${expense.amount.toStringAsFixed(2)} €',
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+      onTap: () => showExpenseDetailSheet(
+        context,
+        expense: expense,
+        onEdit: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => ExpenseFormScreen(existing: expense),
           ),
-          IconButton(
-            tooltip: 'Edit',
-            icon: const Icon(Icons.edit, size: 20),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => ExpenseFormScreen(existing: expense),
-              ),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Delete',
-            icon: const Icon(Icons.delete_outline, size: 20),
-            onPressed: () => provider.removeExpense(expense.id),
-          ),
-        ],
+        ),
       ),
     );
   }

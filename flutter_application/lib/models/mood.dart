@@ -7,6 +7,11 @@ enum Mood { despairing, grumpy, neutral, content, proud }
 /// How many of the newest verdicts count towards the mood.
 const moodWindow = 10;
 
+/// The mood that matches a single [verdict] (−2..+2), for showing one
+/// expense on its own: −2 despairing … +2 proud. Values outside the range
+/// are clamped, so a bad value from the server can't crash the sheet.
+Mood moodForVerdict(int verdict) => Mood.values[verdict.clamp(-2, 2) + 2];
+
 /// The mood for [verdicts], which must be ordered newest first.
 ///
 /// Only the first [moodWindow] entries count. No verdicts at all gives
