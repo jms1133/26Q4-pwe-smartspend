@@ -13,6 +13,7 @@ Name | Type | Description | Notes
 **amount** | **double** |  | 
 **description** | **String** |  | [optional] 
 **subcategory** | **String** | Optional free-text secondary tag for expenses that span two categories (e.g. \"Hundehaftpflichtversicherung\" is insurance but also pet-related). Not enum-constrained on purpose — revisit if this needs structure later.  | [optional] 
+**verdict** | **int** | Pfennig Fuchser's rating of the spending decision, set by /classify in the same AI call as the comment: -2 wasteful, -1 questionable, 0 neutral, +1 reasonable, +2 sensible. Absent for manually entered expenses. The server rejects values outside -2..2 with 400. On update the client sends the stored value back unchanged unless the expense was classified again.  | [optional] 
 **id** | **int** |  | 
 **timestamp** | [**DateTime**](DateTime.md) |  | 
 
