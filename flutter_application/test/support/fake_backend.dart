@@ -39,23 +39,39 @@ class FakeBackend {
   /// When set, `GET /expenses` waits for this before answering.
   Completer<void>? holdListExpenses;
 
+  /// What `POST /classify` answers (an `ExpenseInput` as JSON). Null
+  /// answers 404, like an unknown route.
+  Map<String, dynamic>? classifyResult;
+
   late final http.Client client = MockClient(_handle);
 
   /// Invalidates every issued token, like a server restart with a new
   /// `JWT_SECRET`, so the next protected request gets 401.
   void revokeAllTokens() => _tokens.clear();
 
-  void addExpense(String username, String title, double amount) {
+  void addExpense(
+    String username,
+    String title,
+    double amount, {
+    int? verdict,
+    String? description,
+    DateTime? timestamp,
+  }) {
     _expenses.putIfAbsent(username, () => []).add({
       'id': _nextExpenseId++,
       'title': title,
       'category': 'food',
       'amount': amount,
-      'description': null,
+      'description': description,
       'subcategory': null,
-      'timestamp': DateTime.utc(2026, 11, 1).toIso8601String(),
+      'verdict': verdict,
+      'timestamp': (timestamp ?? DateTime.utc(2026, 11, 1)).toIso8601String(),
     });
   }
+
+  /// The stored expenses of [username], as the server would return them.
+  List<Map<String, dynamic>> expensesOf(String username) =>
+      List.unmodifiable(_expenses[username] ?? const []);
 
   Future<http.Response> _handle(http.Request request) async {
     requests.add(request);
@@ -79,10 +95,52 @@ class FakeBackend {
       if (hold != null) await hold.future;
       return _json(_expenses[username] ?? const []);
     }
+    if (path == '/expenses' && request.method == 'POST') {
+      return _createExpense(username, request);
+    }
+    final idMatch = RegExp(r'^/expenses/(\d+)$').firstMatch(path);
+    if (idMatch != null && request.method == 'PUT') {
+      return _replaceExpense(username, int.parse(idMatch[1]!), request);
+    }
     if (path == '/categories' && request.method == 'GET') {
       return _json(const []);
     }
+    final classified = classifyResult;
+    if (path == '/classify' && request.method == 'POST' && classified != null) {
+      return _json(classified);
+    }
     return http.Response('Not found', 404);
+  }
+
+  http.Response _createExpense(String username, http.Request request) {
+    final body = jsonDecode(request.body) as Map<String, dynamic>;
+    final stored = {
+      ...body,
+      'id': _nextExpenseId++,
+      'timestamp': _now().toUtc().toIso8601String(),
+    };
+    _expenses.putIfAbsent(username, () => []).add(stored);
+    return _json(stored, status: 201);
+  }
+
+  /// Full replacement like the real PUT: fields missing from the body,
+  /// including `verdict`, are gone afterwards.
+  http.Response _replaceExpense(
+    String username,
+    int id,
+    http.Request request,
+  ) {
+    final list = _expenses[username] ?? [];
+    final index = list.indexWhere((e) => e['id'] == id);
+    if (index == -1) return http.Response('Expense not found.', 404);
+    final body = jsonDecode(request.body) as Map<String, dynamic>;
+    final replaced = {
+      ...body,
+      'id': id,
+      'timestamp': list[index]['timestamp'],
+    };
+    list[index] = replaced;
+    return _json(replaced);
   }
 
   http.Response _register(http.Request request) {

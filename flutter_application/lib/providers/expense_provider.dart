@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' hide Category;
 import 'package:openapi/api.dart';
 
+import '../models/mood.dart';
 import '../services/api_errors.dart';
 
 class ExpenseProvider extends ChangeNotifier {
@@ -130,6 +131,35 @@ class ExpenseProvider extends ChangeNotifier {
   /// Mean amount across all recorded expenses, or 0 when there are none.
   double get averageExpense =>
       _expenses.isEmpty ? 0 : total / _expenses.length;
+
+  /// Pfennig Fuchser's mood from the newest [moodWindow] verdicts.
+  ///
+  /// The list holds only the current user's expenses and [clear] empties it
+  /// on logout, so this is per user without extra filtering. Recomputed on
+  /// every read; the list is small and every change to it already calls
+  /// `notifyListeners()`, so widgets watching the provider rebuild with the
+  /// new mood.
+  Mood get mood => moodFromVerdicts([
+        for (final expense in _newestFirst()) ?expense.verdict,
+      ]);
+
+  /// The KI-Kommentar of the newest expense that has a verdict, i.e. the
+  /// comment that goes with the current mood. Null when no expense has a
+  /// verdict or that expense has no comment.
+  String? get latestVerdictComment {
+    for (final expense in _newestFirst()) {
+      if (expense.verdict != null) return expense.description;
+    }
+    return null;
+  }
+
+  /// Expenses ordered by `timestamp` DESC, then `id` DESC. The list order
+  /// itself is not reliable: [addExpense] appends at the end, the server
+  /// returns its own order.
+  List<Expense> _newestFirst() => [..._expenses]..sort((a, b) {
+      final byTime = b.timestamp.compareTo(a.timestamp);
+      return byTime != 0 ? byTime : b.id.compareTo(a.id);
+    });
 
   double _totalForMonth(int year, int month) => _expenses
       .where((e) => e.timestamp.year == year && e.timestamp.month == month)

@@ -372,6 +372,13 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
   bool _submitting = false;
   bool _classifying = false;
 
+  /// Pfennig Fuchser's verdict, not shown in the form. On edit it starts as
+  /// the stored one, because PUT replaces the whole expense and a missing
+  /// verdict would clear it; a new parse replaces it. Manual entry keeps it
+  /// null. Editing amount or category by hand does not change it (known
+  /// limitation, see the Step 9 brief).
+  int? _verdict;
+
   bool get _isEditing => widget.existing != null;
 
   @override
@@ -387,6 +394,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
     _subcategoryController =
         TextEditingController(text: existing?.subcategory ?? '');
     _category = existing?.category ?? 'other';
+    _verdict = existing?.verdict;
   }
 
   @override
@@ -427,6 +435,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
         _subcategoryController.text = parsed.subcategory ?? '';
         _descriptionController.text = parsed.description ?? '';
         _category = parsed.category;
+        _verdict = parsed.verdict;
         _categoryIsNew = !known
             .any((name) => name.toLowerCase() == parsed.category.toLowerCase());
       });
@@ -461,6 +470,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
       amount: double.parse(_amountController.text.trim().replaceAll(',', '.')),
       description: description.isEmpty ? null : description,
       subcategory: subcategory.isEmpty ? null : subcategory,
+      verdict: _verdict,
     );
 
     final provider = context.read<ExpenseProvider>();

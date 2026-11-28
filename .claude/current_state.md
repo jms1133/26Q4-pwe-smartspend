@@ -23,21 +23,28 @@ Step 8 login UI: Entry 12, merged as PR #19.
   `715d9e0`; see open point 8. Remote branches `feature/login-ui` and
   `chore/state-after-login-ui` are merged but still on GitHub.
 - `feature/hamster-mood` from `2b44749`: Step 9, local only, not pushed.
+  Rebased on 2026-11-28 to fix the commit author (GitHub noreply
+  address); hashes below are the new ones.
 
 ## Current step
 
 Step 9 – Hamster mood PoC (brief in `docs/development-plan.md`).
-Checkpoints 1–2 done, commits `9d8ff20..1cdb065`: brief, `api.yaml`
-`verdict`, client regenerated (`099a189`, Julian), PUT semantics in the
-contract (`917ef93`), migration 003 + handlers + Pfennig Fuchser persona
-and prompt + parsing + server tests (`1cdb065`). Julian has not yet
-reviewed checkpoint 2.
+Checkpoints 1–2 done and reviewed by Julian: brief (`4890d99`),
+`api.yaml` `verdict` (`c7655be`), client regenerated (`097a70c`,
+`4b1137d`, Julian), PUT semantics in the contract (`eb479c9`), migration
+003 + handlers + Pfennig Fuchser persona and prompt + parsing + server
+tests (`7f47898`). Live test against gpt-6-luna (six texts × 2, twice):
+verdicts span −2..+2, stable within one step; prompt line against reusing
+example wording (`ef44816`).
 
-Next: checkpoint 3 — `lib/models/mood.dart`, `mood` and
-`latestVerdictComment` getters, create form takes the verdict from the
-last parse, edit form sends `existing.verdict` back; provider tests incl.
-"editing an expense keeps its verdict". Then 4 (avatar, theme, placement;
-blocked on images) and 5 (docs, AI log Entry 13).
+Checkpoint 3 done (commit after `ef44816`, Julian to review):
+`lib/models/mood.dart`, `mood` and `latestVerdictComment` getters, form
+sends the parsed verdict on create and `existing.verdict` on edit; tests
+`mood_test.dart`, `expense_provider_mood_test.dart`,
+`expense_form_verdict_test.dart`.
+
+Next: checkpoint 4 (avatar, theme, placement; blocked on images), then 5
+(docs, AI log Entry 13).
 
 ## Next steps (in order, presentation on 1 December)
 
@@ -58,13 +65,14 @@ Future work: `docs/development-plan.md`, "Priority order after Phase 0".
    (docs-only agent, don't touch it otherwise).
 3. SonarQube reports invalid UTF-8 in `docs/documentation.md` (line 16) and
    `docs/ai_logs.md` (line 45).
-4. Step 9 open items: (a) regenerate `openapi/` after `917ef93` (doc
-   comment only, no code change); (b) `flutter_application/assets/hamster/`
+4. Step 9 open items: (b) `flutter_application/assets/hamster/`
    untracked with only `hamster_0.png` (2048 px, anti-aliased): checkpoint 4
    needs all five, then measure grid, nearest-neighbour downscale, corner
-   flood fill, show Julian before committing; (c) one uncommitted line in
-   `docs/classification_log.jsonl` (Julian decides); (d) new prompt not yet
-   tried against gpt-6-luna.
+   flood fill, show Julian before committing; (c) test-run lines in
+   `docs/classification_log.jsonl` restored, not committed; proposal to
+   gitignore it with a curated sample file is with Julian; (d) one
+   near-copy of the −2 example („zweimal nachgezählt") remained in the
+   rerun.
 5. Local dev DB: if it was still at schema 1, the next server start applies
    migration 002 and wipes its expenses/categories; register a user again
    afterwards. Julian's local `.env` has a random `JWT_SECRET`.
@@ -88,6 +96,10 @@ Future work: `docs/development-plan.md`, "Priority order after Phase 0".
     synonyms rely on the AI prompt and user review.
 
 ## Last verification run
+
+Step 9 checkpoint 3 (2026-11-28): `flutter analyze` clean, `flutter test`
+70/70. Server at `ef44816`: `dart analyze lib test bin` clean, `dart test`
+136/136.
 
 Step 9 checkpoint 2 (2026-11-28, `1cdb065`): `dart analyze lib test bin`
 clean, `dart test` 135/135. Flutter unchanged since the regeneration:
