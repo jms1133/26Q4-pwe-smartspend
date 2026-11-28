@@ -61,7 +61,7 @@ void main() {
 
     test('keeps umlauts intact (UTF-8)', () {
       final titles = [for (final e in demoUser('alice').expenses) e.title];
-      expect(titles, contains('Monatsticket ÖPNV'));
+      expect(titles, contains('Meal-Prep-Zutaten für die Woche'));
     });
 
     test('rejects an out-of-range verdict', () {
