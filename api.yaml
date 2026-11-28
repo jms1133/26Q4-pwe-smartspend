@@ -327,8 +327,11 @@ components:
             /classify in the same AI call as the comment: -2 wasteful,
             -1 questionable, 0 neutral, +1 reasonable, +2 sensible. Absent
             for manually entered expenses. The server rejects values outside
-            -2..2 with 400. On update the client sends the stored value back
-            unchanged unless the expense was classified again.
+            -2..2 and non-integers with 400. PUT /expenses/{id} is a full
+            replacement, also for this field: a missing or null verdict
+            clears the stored one. To keep the verdict when editing, the
+            client sends the stored value back unchanged (unless the expense
+            was classified again).
     Expense:
       allOf:
         - $ref: '#/components/schemas/ExpenseInput'
