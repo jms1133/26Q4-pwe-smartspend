@@ -104,9 +104,7 @@ Hope that helps!
 
     test('throws when title is missing', () {
       expect(
-        () => AiService.parseExpenseJson(
-          '{"category": "food", "amount": 5}',
-        ),
+        () => AiService.parseExpenseJson('{"category": "food", "amount": 5}'),
         throwsA(isA<AiServiceException>()),
       );
     });
@@ -124,6 +122,103 @@ Hope that helps!
         ),
         throwsA(isA<AiServiceException>()),
       );
+    });
+  });
+
+  group('verdict parsing', () {
+    /// Parses a valid expense whose `verdict` is the raw JSON [verdictJson],
+    /// or has no `verdict` key if [verdictJson] is null.
+    int? verdictOf(String? verdictJson) => AiService.parseExpenseJson(
+      '{"title": "Coffee", "category": "food", "amount": 4.5'
+      '${verdictJson == null ? '' : ', "verdict": $verdictJson'}}',
+    ).verdict;
+
+    test('keeps every valid level from -2 to 2', () {
+      for (final level in [-2, -1, 0, 1, 2]) {
+        expect(verdictOf('$level'), level, reason: 'verdict $level');
+      }
+    });
+
+    test('accepts a whole-number double such as 1.0 as an int', () {
+      expect(verdictOf('1.0'), 1);
+      expect(verdictOf('-2.0'), -2);
+    });
+
+    test('missing verdict becomes null', () {
+      expect(verdictOf(null), isNull);
+    });
+
+    test('explicit null stays null', () {
+      expect(verdictOf('null'), isNull);
+    });
+
+    test('out of range (3, -3, 99) becomes null', () {
+      expect(verdictOf('3'), isNull);
+      expect(verdictOf('-3'), isNull);
+      expect(verdictOf('99'), isNull);
+    });
+
+    test('wrong type (string, fraction, bool, list) becomes null', () {
+      expect(verdictOf('"2"'), isNull);
+      expect(verdictOf('1.5'), isNull);
+      expect(verdictOf('true'), isNull);
+      expect(verdictOf('[1]'), isNull);
+    });
+
+    test('a bad verdict never makes the expense fail', () {
+      final input = AiService.parseExpenseJson(
+        '{"title": "Coffee", "category": "food", "amount": 4.5, '
+        '"description": "Hm.", "verdict": "very bad"}',
+      );
+      expect(input.title, 'Coffee');
+      expect(input.description, 'Hm.');
+      expect(input.verdict, isNull);
+    });
+
+    test('parseVerdict rejects non-finite doubles', () {
+      expect(AiService.parseVerdict(double.nan), isNull);
+      expect(AiService.parseVerdict(double.infinity), isNull);
+    });
+  });
+
+  group('classify prompt', () {
+    final prompt = AiService.buildClassifyPrompt('15€ cinema', ['food']);
+
+    test('speaks with the default persona, Pfennig Fuchser', () {
+      expect(defaultPersona, same(pfennigFuchser));
+      expect(personas, contains(pfennigFuchser));
+      expect(prompt, startsWith(pfennigFuchser.voice));
+      expect(prompt, contains('NEVER insulting'));
+      expect(prompt, contains('SAME LANGUAGE'));
+      expect(prompt, isNot(contains('witty financial advisor')));
+    });
+
+    test('asks for the verdict in the JSON shape', () {
+      expect(prompt, contains('"verdict": integer'));
+      expect(prompt, contains('from $minVerdict to $maxVerdict'));
+    });
+
+    test('has one few-shot example for every verdict level', () {
+      for (var level = minVerdict; level <= maxVerdict; level++) {
+        final examples = RegExp('"verdict": $level}').allMatches(prompt);
+        expect(examples.length, 1, reason: 'example for verdict $level');
+      }
+    });
+
+    test('contains the user text and the known categories', () {
+      expect(prompt, contains('User text: "15€ cinema"'));
+      expect(prompt, contains('Existing categories are: food'));
+    });
+
+    test('uses another persona when one is passed', () {
+      const other = Persona(id: 'test', name: 'Test', voice: 'You are Test.');
+      final custom = AiService.buildClassifyPrompt(
+        'x',
+        const [],
+        persona: other,
+      );
+      expect(custom, startsWith('You are Test.'));
+      expect(custom, isNot(contains('Pfennig Fuchser')));
     });
   });
 }

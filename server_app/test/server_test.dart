@@ -163,6 +163,106 @@ void main() {
     });
   });
 
+  group('Verdict', () {
+    Map<String, Object?> expense([Object? verdict = _absent]) => {
+      'title': 'Casino',
+      'category': 'entertainment',
+      'amount': 200.0,
+      if (verdict != _absent) 'verdict': verdict,
+    };
+
+    Future<int> createWithVerdict(int verdict) async {
+      final created = await alice.postJson('/expenses', expense(verdict));
+      expect(created.statusCode, 201);
+      return jsonDecode(created.body)['id'] as int;
+    }
+
+    Future<Object?> listedVerdict() async {
+      final listed = jsonDecode((await alice.get('/expenses')).body) as List;
+      return listed.single['verdict'];
+    }
+
+    test('createExpense stores every level and lists it again', () async {
+      for (final level in [-2, -1, 0, 1, 2]) {
+        final created = await alice.postJson('/expenses', expense(level));
+        expect(created.statusCode, 201, reason: 'verdict $level');
+        expect(jsonDecode(created.body)['verdict'], level);
+      }
+      final listed = jsonDecode((await alice.get('/expenses')).body) as List;
+      expect(
+        listed.map((e) => e['verdict']),
+        unorderedEquals([-2, -1, 0, 1, 2]),
+      );
+    });
+
+    test('createExpense without verdict stores null (manual entry)', () async {
+      final created = await alice.postJson('/expenses', expense());
+      expect(created.statusCode, 201);
+      expect(jsonDecode(created.body)['verdict'], isNull);
+      expect(await listedVerdict(), isNull);
+    });
+
+    test('createExpense with verdict out of range returns 400', () async {
+      for (final bad in [3, -3]) {
+        final response = await alice.postJson('/expenses', expense(bad));
+        expect(response.statusCode, 400, reason: 'verdict $bad');
+        expect(response.body, contains('"verdict"'));
+      }
+      expect(jsonDecode((await alice.get('/expenses')).body), isEmpty);
+    });
+
+    test('createExpense with verdict of wrong type returns 400', () async {
+      for (final bad in ['2', 1.5, true]) {
+        final response = await alice.postJson('/expenses', expense(bad));
+        expect(response.statusCode, 400, reason: 'verdict $bad');
+      }
+      expect(jsonDecode((await alice.get('/expenses')).body), isEmpty);
+    });
+
+    test('updateExpense with the verdict sent back keeps it', () async {
+      final id = await createWithVerdict(-2);
+
+      final response = await alice.putJson('/expenses/$id', {
+        ...expense(-2),
+        'title': 'Casino (corrected)',
+      });
+
+      expect(response.statusCode, 200);
+      expect(jsonDecode(response.body)['verdict'], -2);
+      expect(await listedVerdict(), -2);
+    });
+
+    test('updateExpense can change the verdict', () async {
+      final id = await createWithVerdict(-2);
+
+      final response = await alice.putJson('/expenses/$id', expense(1));
+
+      expect(response.statusCode, 200);
+      expect(await listedVerdict(), 1);
+    });
+
+    test('updateExpense without verdict clears it (full replace)', () async {
+      final id = await createWithVerdict(-2);
+
+      final response = await alice.putJson('/expenses/$id', expense());
+
+      expect(response.statusCode, 200);
+      expect(jsonDecode(response.body)['verdict'], isNull);
+      expect(await listedVerdict(), isNull);
+    });
+
+    test('updateExpense with invalid verdict returns 400 and keeps the stored '
+        'one', () async {
+      final id = await createWithVerdict(2);
+
+      for (final bad in [3, -3, '2', 1.5]) {
+        final response = await alice.putJson('/expenses/$id', expense(bad));
+        expect(response.statusCode, 400, reason: 'verdict $bad');
+      }
+      expect(await listedVerdict(), 2);
+    });
+  });
+
   group('Amount (NUMERIC(12, 2))', () {
     Future<double> sumOfStoredAmounts() async {
       final list = await alice.get('/expenses');
@@ -304,3 +404,7 @@ void main() {
     });
   });
 }
+
+/// Marks "no verdict key" in the Verdict tests, distinct from an explicit
+/// JSON null.
+const _absent = Object();
