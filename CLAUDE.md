@@ -69,5 +69,6 @@ export PATH="/Users/julian.morales/code/FHDW/26Q4/WebEntwicklung/dependencies/fl
 - Port 8082 blocked by a stale test server: `lsof -tiTCP:8082 -sTCP:LISTEN | xargs kill`
 - Server needs `JWT_SECRET` (≥ 32 bytes) in the repo-root `.env`; optional `BCRYPT_COST` (default 12).
 - Backend coverage: `dart test --coverage-path=coverage/lcov.info`
+- Seed demo users alice/bob (`server_app/`, by hand only, never in CI or at startup): `dart run bin/seed.dart [--database <name>]`; replaces only alice and bob. Default passwords `alice-demo-2026` / `bob-demo-2026`; override with `SEED_ALICE_PASSWORD` / `SEED_BOB_PASSWORD` or `--alice-password` / `--bob-password` (required for any DB others can reach).
 - DB shell: `docker compose exec db psql -U smart_spend -d smart_spend`
 - Stale UI: `flutter clean && flutter pub get`, then Cmd+Shift+R

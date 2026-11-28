@@ -3,7 +3,7 @@
 > What a new session needs to resume: branches, current step, next steps,
 > open points, last verification. Imported by `CLAUDE.md` (rule 12).
 > Decisions per step: briefs in `docs/development-plan.md`. What was done and
-> why: `docs/ai_logs.md` (Entries 1–13). Julian's reflections:
+> why: `docs/ai_logs.md` (Entries 1–14). Julian's reflections:
 > `docs/ai_engineering_journal.md` (9 entries, never edited by Claude).
 
 ## Done so far
@@ -18,12 +18,13 @@ Step 8 login UI: Entry 12, merged as PR #19. Step 9 hamster mood PoC
 
 ## Branches
 
-- `main` at `8de5091` (PR #21 merge), protected: required checks Backend,
+- `main` at `339fcf6` (PR #22 merge), protected: required checks Backend,
   Frontend, SonarQube Cloud scan; no reviews; Julian can bypass
   (`enforce_admins: false`). Demo fallback: tag `pre-login` on `715d9e0`;
   see open point 8.
 - Merged but not deleted: `feature/hamster-mood` (local and remote),
   `chore/state-after-login-ui` (remote). Safe to delete.
+- `feature/seed-demo` (Step 10): local only, not pushed.
 
 ## Current step
 
@@ -34,23 +35,21 @@ five 100×100 pixel-art images, palette without red, screenshots in
 `docs/screenshots/`, image tools in `tools/` (excluded from SonarQube).
 Character design: `docs/documentation.md` §3.6. Details: Entry 13.
 
-No step in progress. Next is the seed script (next steps, item 1); propose
-a plan and wait for approval (rule 10).
+Step 10 – Seed script: implemented on `feature/seed-demo`, checkpoint 2
+reached (local commits, not pushed). Command in `CLAUDE.md`; brief in
+`docs/development-plan.md`; details: Entry 14. Dev DB seeded (alice id 9,
+bob id 10, 15 expenses each). Open: Julian reviews the 30 rows, push, PR,
+Julian's Chrome check (Done 7) and CI/SonarQube (Done 8).
 
 ## Temporary data to clean up (not committed)
 
-- Test user `demotest` (with a few expenses) in the local dev DB, from
-  Julian's Chrome end-to-end test. Kept for now (Julian); delete before the
-  seed script runs.
 - Hamster originals (2048×2048) live outside the repo in
   `../hamster_originals/`; keep them, `python3 tools/downscale.py <dir>`
   reproduces the assets from there.
 
 ## Next steps (in order, presentation on 1 December)
 
-1. Seed script with demo data (users `alice`/`bob` plus expenses; fixed
-   verdicts so alice is proud and bob is despairing). Delete `demotest`
-   first.
+1. Finish Step 10: review, push, PR, merge.
 2. `docs/documentation.md` (German): architecture diagram, screenshots,
    Fazit, Docker/PostgreSQL setup, auth design. Then README.
 3. In parallel, docs-only agent: encoding and umlaut pass (open point 3)
