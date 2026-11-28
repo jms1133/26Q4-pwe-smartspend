@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/mood.dart';
 import '../providers/auth_provider.dart';
 import '../services/credential_rules.dart';
+import '../widgets/hamster_avatar.dart';
 
 /// Login and registration in one form; the toggle switches the mode.
 /// After a successful login the AuthGate replaces this screen with the
@@ -74,6 +76,19 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    const Center(
+                      child: HamsterAvatar(
+                        key: Key('login-avatar'),
+                        mood: Mood.neutral,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Pfennig Fuchser counts along.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 16),
                     Text(
                       _registerMode ? 'Create account' : 'Log in',
                       style: theme.textTheme.headlineSmall,

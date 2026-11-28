@@ -9,6 +9,8 @@ import 'screens/analytics_screen.dart';
 import 'screens/auth_gate.dart';
 import 'services/api_errors.dart';
 import 'services/token_store.dart';
+import 'theme/hamster_palette.dart';
+import 'widgets/mood_card.dart';
 
 const _serverUrl = 'http://localhost:8082';
 
@@ -42,7 +44,7 @@ class SmartSpendApp extends StatelessWidget {
         navigatorKey: services.navigatorKey,
         title: 'Smart Spend',
         theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
+          colorScheme: ColorScheme.fromSeed(seedColor: hamsterOrange),
           useMaterial3: true,
         ),
         home: AuthGate(signedIn: (_) => const DashboardScreen()),
@@ -124,9 +126,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
             );
           }
 
+          // `mood` and `latestVerdictComment` are computed from the list;
+          // the Consumer rebuilds on every notifyListeners(), so the card
+          // follows each add, edit and delete.
+          final moodCard = MoodCard(
+            mood: provider.mood,
+            comment: provider.latestVerdictComment,
+          );
+
           if (provider.expenses.isEmpty) {
-            return const Center(
-              child: Text('No expenses yet. Tap + to add one.'),
+            return Column(
+              children: [
+                moodCard,
+                const Expanded(
+                  child: Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        emptyDashboardLine,
+                        key: Key('empty-dashboard'),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             );
           }
 
@@ -134,6 +158,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             onRefresh: provider.loadExpenses,
             child: Column(
               children: [
+                moodCard,
                 _TotalBanner(total: provider.total),
                 Expanded(
                   child: ListView.separated(
