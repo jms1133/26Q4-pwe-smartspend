@@ -51,9 +51,10 @@ void main() {
 
     test('the repository migrations directory loads', () {
       final migrations = loadMigrations('migrations');
-      expect(migrations.map((m) => m.version).take(2), [1, 2]);
+      expect(migrations.map((m) => m.version).take(3), [1, 2, 3]);
       expect(migrations.first.name, 'initial_schema');
       expect(migrations[1].name, 'users');
+      expect(migrations[2].name, 'expense_verdict');
     });
   });
 
@@ -138,6 +139,76 @@ void main() {
       expect(await tableExists('expenses'), isFalse);
       expect(await tableExists('notes'), isFalse);
       expect(await tableExists('half_done'), isFalse);
+    });
+
+    group('003 expense verdict', () {
+      final repo = loadMigrations('migrations');
+      final upTo2 = repo.where((m) => m.version <= 2).toList();
+
+      /// One user, one category and one expense, inserted at schema 2.
+      Future<void> insertExpenseAtSchema2() async {
+        await applyMigrations(db, upTo2);
+        await db.execute('''
+          WITH u AS (
+            INSERT INTO users (username, password_hash)
+            VALUES ('alice', 'x') RETURNING id
+          ), c AS (
+            INSERT INTO categories (user_id, name)
+            SELECT id, 'food' FROM u RETURNING user_id, id
+          )
+          INSERT INTO expenses (user_id, category_id, title, amount)
+          SELECT user_id, id, 'Bread', 2.5 FROM c
+        ''');
+      }
+
+      Future<Object?> setVerdict(Object? value) => db.execute(
+        Sql.named('UPDATE expenses SET verdict = @v'),
+        parameters: {'v': TypedValue(Type.smallInteger, value)},
+      );
+
+      test('adds a nullable column and keeps existing expenses', () async {
+        await insertExpenseAtSchema2();
+
+        expect(await applyMigrations(db, repo), [3]);
+
+        final rows = await db.execute('SELECT title, verdict FROM expenses');
+        expect(rows.single[0], 'Bread');
+        expect(rows.single[1], isNull);
+        final nullable = await db.execute('''
+          SELECT is_nullable FROM information_schema.columns
+          WHERE table_name = 'expenses' AND column_name = 'verdict'
+        ''');
+        expect(nullable.single[0], 'YES');
+      });
+
+      test('CHECK accepts -2..2 and null', () async {
+        await insertExpenseAtSchema2();
+        await applyMigrations(db, repo);
+
+        for (final value in [-2, -1, 0, 1, 2, null]) {
+          await setVerdict(value);
+          final rows = await db.execute('SELECT verdict FROM expenses');
+          expect(rows.single[0], value);
+        }
+      });
+
+      test('CHECK rejects 3 and -3', () async {
+        await insertExpenseAtSchema2();
+        await applyMigrations(db, repo);
+
+        for (final value in [3, -3]) {
+          await expectLater(
+            setVerdict(value),
+            throwsA(
+              isA<ServerException>().having(
+                (e) => e.constraintName,
+                'constraintName',
+                'expenses_verdict_range',
+              ),
+            ),
+          );
+        }
+      });
     });
 
     test('refuses a database with a version the code does not know', () async {

@@ -20,3 +20,7 @@ Thumbs.db
 .claude/settings.local.json
 .claude/worktrees/
 docs/archive/
+
+# Research log of /classify calls, written by the server on every call;
+# a curated excerpt lives in docs/classification_log.sample.jsonl
+docs/classification_log.jsonl

@@ -18,6 +18,7 @@ class Expense {
     required this.amount,
     this.description,
     this.subcategory,
+    this.verdict,
     required this.id,
     required this.timestamp,
   });
@@ -46,6 +47,18 @@ class Expense {
   ///
   String? subcategory;
 
+  /// Pfennig Fuchser's rating of the spending decision, set by /classify in the same AI call as the comment: -2 wasteful, -1 questionable, 0 neutral, +1 reasonable, +2 sensible. Absent for manually entered expenses. The server rejects values outside -2..2 and non-integers with 400. PUT /expenses/{id} is a full replacement, also for this field: a missing or null verdict clears the stored one. To keep the verdict when editing, the client sends the stored value back unchanged (unless the expense was classified again). 
+  ///
+  /// Minimum value: -2
+  /// Maximum value: 2
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  int? verdict;
+
   int id;
 
   DateTime timestamp;
@@ -57,6 +70,7 @@ class Expense {
     other.amount == amount &&
     other.description == description &&
     other.subcategory == subcategory &&
+    other.verdict == verdict &&
     other.id == id &&
     other.timestamp == timestamp;
 
@@ -68,11 +82,12 @@ class Expense {
     (amount.hashCode) +
     (description == null ? 0 : description!.hashCode) +
     (subcategory == null ? 0 : subcategory!.hashCode) +
+    (verdict == null ? 0 : verdict!.hashCode) +
     (id.hashCode) +
     (timestamp.hashCode);
 
   @override
-  String toString() => 'Expense[title=$title, category=$category, amount=$amount, description=$description, subcategory=$subcategory, id=$id, timestamp=$timestamp]';
+  String toString() => 'Expense[title=$title, category=$category, amount=$amount, description=$description, subcategory=$subcategory, verdict=$verdict, id=$id, timestamp=$timestamp]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -88,6 +103,11 @@ class Expense {
       json[r'subcategory'] = this.subcategory;
     } else {
       json[r'subcategory'] = null;
+    }
+    if (this.verdict != null) {
+      json[r'verdict'] = this.verdict;
+    } else {
+      json[r'verdict'] = null;
     }
       json[r'id'] = this.id;
       json[r'timestamp'] = this.timestamp.toUtc().toIso8601String();
@@ -118,6 +138,7 @@ class Expense {
         amount: mapValueOfType<double>(json, r'amount')!,
         description: mapValueOfType<String>(json, r'description'),
         subcategory: mapValueOfType<String>(json, r'subcategory'),
+        verdict: mapValueOfType<int>(json, r'verdict'),
         id: mapValueOfType<int>(json, r'id')!,
         timestamp: mapDateTime(json, r'timestamp', r'')!,
       );

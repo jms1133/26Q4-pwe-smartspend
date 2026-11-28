@@ -18,6 +18,7 @@ class ExpenseInput {
     required this.amount,
     this.description,
     this.subcategory,
+    this.verdict,
   });
 
   String title;
@@ -44,13 +45,26 @@ class ExpenseInput {
   ///
   String? subcategory;
 
+  /// Pfennig Fuchser's rating of the spending decision, set by /classify in the same AI call as the comment: -2 wasteful, -1 questionable, 0 neutral, +1 reasonable, +2 sensible. Absent for manually entered expenses. The server rejects values outside -2..2 and non-integers with 400. PUT /expenses/{id} is a full replacement, also for this field: a missing or null verdict clears the stored one. To keep the verdict when editing, the client sends the stored value back unchanged (unless the expense was classified again). 
+  ///
+  /// Minimum value: -2
+  /// Maximum value: 2
+  ///
+  /// Please note: This property should have been non-nullable! Since the specification file
+  /// does not include a default value (using the "default:" property), however, the generated
+  /// source code must fall back to having a nullable type.
+  /// Consider adding a "default:" property in the specification file to hide this note.
+  ///
+  int? verdict;
+
   @override
   bool operator ==(Object other) => identical(this, other) || other is ExpenseInput &&
     other.title == title &&
     other.category == category &&
     other.amount == amount &&
     other.description == description &&
-    other.subcategory == subcategory;
+    other.subcategory == subcategory &&
+    other.verdict == verdict;
 
   @override
   int get hashCode =>
@@ -59,10 +73,11 @@ class ExpenseInput {
     (category.hashCode) +
     (amount.hashCode) +
     (description == null ? 0 : description!.hashCode) +
-    (subcategory == null ? 0 : subcategory!.hashCode);
+    (subcategory == null ? 0 : subcategory!.hashCode) +
+    (verdict == null ? 0 : verdict!.hashCode);
 
   @override
-  String toString() => 'ExpenseInput[title=$title, category=$category, amount=$amount, description=$description, subcategory=$subcategory]';
+  String toString() => 'ExpenseInput[title=$title, category=$category, amount=$amount, description=$description, subcategory=$subcategory, verdict=$verdict]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -78,6 +93,11 @@ class ExpenseInput {
       json[r'subcategory'] = this.subcategory;
     } else {
       json[r'subcategory'] = null;
+    }
+    if (this.verdict != null) {
+      json[r'verdict'] = this.verdict;
+    } else {
+      json[r'verdict'] = null;
     }
     return json;
   }
@@ -106,6 +126,7 @@ class ExpenseInput {
         amount: mapValueOfType<double>(json, r'amount')!,
         description: mapValueOfType<String>(json, r'description'),
         subcategory: mapValueOfType<String>(json, r'subcategory'),
+        verdict: mapValueOfType<int>(json, r'verdict'),
       );
     }
     return null;

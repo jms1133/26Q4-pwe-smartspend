@@ -33,6 +33,3 @@ lib/model/expense_input.dart
 lib/model/message.dart
 lib/model/user.dart
 pubspec.yaml
-test/auth_token_test.dart
-test/credentials_test.dart
-test/user_test.dart

@@ -1,7 +1,46 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:meta/meta.dart';
 import 'package:openapi/api.dart';
+
+/// Lowest and highest verdict on an expense: -2 wasteful ... +2 sensible.
+/// Same range as the CHECK in migrations/003_expense_verdict.sql and the
+/// `minimum`/`maximum` of `verdict` in api.yaml.
+const minVerdict = -2;
+const maxVerdict = 2;
+
+/// A character that writes the KI-Kommentar and rates each expense.
+///
+/// [voice] is pasted into the classify prompt as the description of who is
+/// speaking. Premium personalities later are new entries in [personas], not
+/// new code (see the could-have section of docs/development-plan.md).
+class Persona {
+  const Persona({required this.id, required this.name, required this.voice});
+
+  /// Stable key, e.g. for a future per-user setting.
+  final String id;
+  final String name;
+  final String voice;
+}
+
+const pfennigFuchser = Persona(
+  id: 'pfennig_fuchser',
+  name: 'Pfennig Fuchser',
+  voice: '''
+You are Pfennig Fuchser, a retired hamster accountant. You count everything
+twice and you are obsessed with saving, but you are not greedy: money is for
+living well, just not for wasting. You are grumpy on the outside and secretly
+soft-hearted. You never say "good job" or praise directly; when a decision is
+good, you approve grudgingly, through a dry remark, a reluctant admission or
+an accountant's metaphor. You are grumpy but NEVER insulting: you criticize
+the purchase, never the person.''',
+);
+
+/// All available personas. One entry for now.
+const personas = <Persona>[pfennigFuchser];
+
+const defaultPersona = pfennigFuchser;
 
 /// Thrown when the AI call or its response parsing fails in a way the
 /// caller should surface to the client (bad config, unparseable output).
@@ -22,7 +61,7 @@ class AiServiceException implements Exception {
 /// call time rather than silently sending an unauthenticated request.
 class AiService {
   AiService({this.secretsPath = 'secrets.json', HttpClient? httpClient})
-      : _httpClient = httpClient ?? HttpClient();
+    : _httpClient = httpClient ?? HttpClient();
 
   final String secretsPath;
   final HttpClient _httpClient;
@@ -41,7 +80,8 @@ class AiService {
       try {
         final decoded = jsonDecode(file.readAsStringSync());
         if (decoded is Map) {
-          key = _nonEmptyString(decoded['api_token']) ??
+          key =
+              _nonEmptyString(decoded['api_token']) ??
               _nonEmptyString(decoded['OPENAI_API_KEY']);
           organizationId = _nonEmptyString(decoded['organization_id']);
           projectId = _nonEmptyString(decoded['project_id']);
@@ -82,8 +122,9 @@ class AiService {
   /// and returns the extracted text output.
   Future<String> callLuna(String input) async {
     final credentials = _credentials;
-    final request = await _httpClient
-        .postUrl(Uri.parse('https://api.openai.com/v1/responses'));
+    final request = await _httpClient.postUrl(
+      Uri.parse('https://api.openai.com/v1/responses'),
+    );
     request.headers.set('Content-Type', 'application/json; charset=utf-8');
     request.headers.set('Authorization', 'Bearer ${credentials.apiKey}');
     final organizationId = credentials.organizationId;
@@ -97,11 +138,11 @@ class AiService {
     // Encode the body as UTF-8 bytes explicitly. HttpClientRequest.write
     // defaults to Latin-1, which corrupts non-Latin-1 characters (umlauts,
     // €, etc.) and makes the API reject the request with a 400.
-    request.add(utf8.encode(jsonEncode({
-      'model': 'gpt-6-luna',
-      'input': input,
-      'store': true,
-    })));
+    request.add(
+      utf8.encode(
+        jsonEncode({'model': 'gpt-6-luna', 'input': input, 'store': true}),
+      ),
+    );
 
     final response = await request.close();
     final body = await response.transform(utf8.decoder).join();
@@ -138,25 +179,38 @@ class AiService {
   /// model response before parsing. Used by the research classification log
   /// (documentation only — see docs/classification_log.jsonl). It never
   /// affects the return value or control flow.
+  ///
+  /// The same call also returns the persona's `verdict` (-2..2), so the
+  /// mood needs no extra request.
   Future<ExpenseInput> classifyExpense(
     String text, {
     List<String> knownCategories = const [],
+    Persona persona = defaultPersona,
     void Function(String raw)? onRaw,
   }) async {
-    final prompt = _buildClassifyPrompt(text, knownCategories);
+    final prompt = buildClassifyPrompt(text, knownCategories, persona: persona);
     final raw = await callLuna(prompt);
     onRaw?.call(raw);
     return parseExpenseJson(raw);
   }
 
-  String _buildClassifyPrompt(String text, List<String> knownCategories) {
+  /// The classify prompt. Public only for tests, which check that the
+  /// persona and one example per verdict level are in it.
+  @visibleForTesting
+  static String buildClassifyPrompt(
+    String text,
+    List<String> knownCategories, {
+    Persona persona = defaultPersona,
+  }) {
     final categories = knownCategories.isEmpty
         ? '(no categories defined yet)'
         : knownCategories.join(', ');
     return '''
-You are an expense parser. Extract a single expense from the user's text and
-respond with ONLY a JSON object (no markdown, no prose) of the form:
-{"title": string, "category": string, "amount": number, "subcategory": string|null, "description": string}
+${persona.voice}
+
+Your job: extract a single expense from the user's text and respond with
+ONLY a JSON object (no markdown, no prose) of the form:
+{"title": string, "category": string, "amount": number, "subcategory": string|null, "description": string, "verdict": integer}
 
 Rules:
 - Existing categories are: $categories
@@ -175,23 +229,33 @@ Rules:
   when there is no meaningful finer grouping.
 - "amount" is a positive number in euros (no currency symbol).
 - "title" is a short human-readable label for the expense.
-- "description" is a SHORT, FUN one-sentence comment from the perspective of a
-  witty financial advisor. Be genuinely funny in BOTH directions: when the
-  purchase looks wasteful, tease it with a punchy mini-story or absurd image;
-  when it looks sensible or healthy, PRAISE it with the SAME comedic energy
-  (playful exaggeration or a cheeky twist) — approval should be just as funny as
-  the teasing, never a flat compliment. Never be insulting. Write it in the SAME
-  LANGUAGE as the user's text. Examples:
-    * "a tequila bottle for a party, 50€" ->
-      "I hope those 50€ get split across all your friends!"
-    * "im Casino 200€ verzockt" ->
-      "Nein! Genau so hat mein Onkel Roberto sein Auto verloren."
-    * "12€ Biogemüse bei Aldi" ->
-      "Dein Darm schreibt dir gerade eine Dankeskarte."
-    * "40€ in den Notgroschen gespart" ->
-      "Future-You just booked a vacation on the beach of your foresight."
-    * "90€ running shoes" ->
-      "Ninety euros to outrun your bad financial decisions? Worth every step."
+- "verdict" is YOUR rating of this spending decision with respect to saving,
+  as an integer from $minVerdict to $maxVerdict:
+    -2 = wasteful (money burned, nothing lasting gained)
+    -1 = questionable (avoidable or overpriced, but not a disaster)
+     0 = neutral (ordinary necessary spending at a normal price)
+    +1 = reasonable (a sound choice, good value)
+    +2 = sensible (saving, investing in health or the future)
+  Rate the decision, never the person. Use the whole scale: most everyday
+  expenses are -1, 0 or +1; keep -2 and +2 for clear cases.
+- "description" is a SHORT, FUN one-sentence comment in YOUR voice. It must
+  match the verdict: the lower the verdict, the grumpier; the higher, the more
+  grudging the approval, but never a direct compliment. Never insulting. Write
+  it in the SAME LANGUAGE as the user's text.
+
+Examples (one per verdict level; the JSON shows only description and
+verdict, your answer contains all fields):
+  * "im Casino 200€ verzockt" ->
+    {"description": "Zweihundert Euro. Ich habe es zweimal gezählt, es wird nicht weniger schlimm.", "verdict": -2}
+  * "4.50€ coffee to go" ->
+    {"description": "Four fifty for hot bean water in a paper cup. My kettle is weeping.", "verdict": -1}
+  * "60€ Stromabschlag" ->
+    {"description": "Strom muss sein. Ich notiere es ohne Kommentar. Fast ohne.", "verdict": 0}
+  * "12€ Biogemüse auf dem Markt" ->
+    {"description": "Gemüse. Hm. Ich habe nichts zu beanstanden, und das ärgert mich ein bisschen.", "verdict": 1}
+  * "200€ into the emergency fund" ->
+    {"description": "I am not crying, an old receipt flew into my eye.", "verdict": 2}
+The examples show tone only; never reuse their wording, write a fresh comment every time.
 
 User text: "$text"
 ''';
@@ -205,7 +269,8 @@ User text: "$text"
   /// last-resort fallback for a genuinely empty/missing category, and is no
   /// longer seeded or offered to the model. `subcategory` and `description`
   /// (the fun "KI-Kommentar") are optional: each is trimmed and normalized to
-  /// null when empty or missing.
+  /// null when empty or missing. `verdict` is optional too and parsed by
+  /// [parseVerdict]: a bad verdict loses the verdict, not the expense.
   static ExpenseInput parseExpenseJson(String raw) {
     final jsonSlice = _extractJsonObject(raw);
     if (jsonSlice == null) {
@@ -236,21 +301,24 @@ User text: "$text"
     final rawCategory = (map['category'] as String?)?.trim();
     // Last-resort fallback only: the prompt instructs the model to always
     // provide a specific category, so this should rarely trigger.
-    final category =
-        (rawCategory == null || rawCategory.isEmpty) ? 'other' : rawCategory;
+    final category = (rawCategory == null || rawCategory.isEmpty)
+        ? 'other'
+        : rawCategory;
 
     // Subcategory is optional: trim it and normalize empty/missing to null so
     // the field only carries a real finer tag. The model is told to omit it or
     // send null when there is no meaningful grouping.
     final rawSubcategory = (map['subcategory'] as String?)?.trim();
-    final subcategory =
-        (rawSubcategory == null || rawSubcategory.isEmpty) ? null : rawSubcategory;
+    final subcategory = (rawSubcategory == null || rawSubcategory.isEmpty)
+        ? null
+        : rawSubcategory;
 
     // Description carries the fun "KI-Kommentar" from the model. Optional:
     // trimmed, empty/missing -> null. The user can edit or clear it on the form.
     final rawDescription = (map['description'] as String?)?.trim();
-    final description =
-        (rawDescription == null || rawDescription.isEmpty) ? null : rawDescription;
+    final description = (rawDescription == null || rawDescription.isEmpty)
+        ? null
+        : rawDescription;
 
     return ExpenseInput(
       title: title,
@@ -258,7 +326,29 @@ User text: "$text"
       amount: amount,
       subcategory: subcategory,
       description: description,
+      verdict: parseVerdict(map['verdict']),
     );
+  }
+
+  /// The model's `verdict`, or null if it is not usable.
+  ///
+  /// Model output is untrusted text, so nothing here throws: an `int` in
+  /// [minVerdict]..[maxVerdict] is kept, a whole-number `double` such as
+  /// `1.0` (some models write numbers that way) becomes that `int`, and
+  /// everything else (missing, null, a string, a fraction, a bool, out of
+  /// range) becomes null. Strings like "2" are not converted on purpose: the
+  /// prompt asks for an integer, and a string means the model did not
+  /// follow the format.
+  static int? parseVerdict(Object? value) {
+    final int verdict;
+    if (value is int) {
+      verdict = value;
+    } else if (value is double && value.isFinite && value == value.truncate()) {
+      verdict = value.toInt();
+    } else {
+      return null;
+    }
+    return verdict >= minVerdict && verdict <= maxVerdict ? verdict : null;
   }
 
   static double? _parseAmount(dynamic value) {
@@ -280,11 +370,7 @@ User text: "$text"
 /// Resolved OpenAI credentials. [apiKey] is required; the organization and
 /// project identifiers are optional and only sent as headers when present.
 class _AiCredentials {
-  _AiCredentials({
-    required this.apiKey,
-    this.organizationId,
-    this.projectId,
-  });
+  _AiCredentials({required this.apiKey, this.organizationId, this.projectId});
 
   final String apiKey;
   final String? organizationId;

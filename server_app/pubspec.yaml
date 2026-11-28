@@ -19,6 +19,7 @@ dependencies:
   postgres: ^3.7.0
   bcrypt: ^1.2.0
   dart_jsonwebtoken: ^3.4.1
+  meta: ^1.19.0
 
 dev_dependencies:
   lints: ^6.0.0

@@ -9,6 +9,8 @@ import 'screens/analytics_screen.dart';
 import 'screens/auth_gate.dart';
 import 'services/api_errors.dart';
 import 'services/token_store.dart';
+import 'theme/hamster_palette.dart';
+import 'widgets/mood_card.dart';
 
 const _serverUrl = 'http://localhost:8082';
 
@@ -42,7 +44,7 @@ class SmartSpendApp extends StatelessWidget {
         navigatorKey: services.navigatorKey,
         title: 'Smart Spend',
         theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
+          colorScheme: ColorScheme.fromSeed(seedColor: hamsterOrange),
           useMaterial3: true,
         ),
         home: AuthGate(signedIn: (_) => const DashboardScreen()),
@@ -124,9 +126,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
             );
           }
 
+          // `mood` and `latestVerdictComment` are computed from the list;
+          // the Consumer rebuilds on every notifyListeners(), so the card
+          // follows each add, edit and delete.
+          final moodCard = MoodCard(
+            mood: provider.mood,
+            comment: provider.latestVerdictComment,
+          );
+
           if (provider.expenses.isEmpty) {
-            return const Center(
-              child: Text('No expenses yet. Tap + to add one.'),
+            return Column(
+              children: [
+                moodCard,
+                const Expanded(
+                  child: Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        emptyDashboardLine,
+                        key: Key('empty-dashboard'),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             );
           }
 
@@ -134,6 +158,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             onRefresh: provider.loadExpenses,
             child: Column(
               children: [
+                moodCard,
                 _TotalBanner(total: provider.total),
                 Expanded(
                   child: ListView.separated(
@@ -372,6 +397,13 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
   bool _submitting = false;
   bool _classifying = false;
 
+  /// Pfennig Fuchser's verdict, not shown in the form. On edit it starts as
+  /// the stored one, because PUT replaces the whole expense and a missing
+  /// verdict would clear it; a new parse replaces it. Manual entry keeps it
+  /// null. Editing amount or category by hand does not change it (known
+  /// limitation, see the Step 9 brief).
+  int? _verdict;
+
   bool get _isEditing => widget.existing != null;
 
   @override
@@ -387,6 +419,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
     _subcategoryController =
         TextEditingController(text: existing?.subcategory ?? '');
     _category = existing?.category ?? 'other';
+    _verdict = existing?.verdict;
   }
 
   @override
@@ -427,6 +460,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
         _subcategoryController.text = parsed.subcategory ?? '';
         _descriptionController.text = parsed.description ?? '';
         _category = parsed.category;
+        _verdict = parsed.verdict;
         _categoryIsNew = !known
             .any((name) => name.toLowerCase() == parsed.category.toLowerCase());
       });
@@ -461,6 +495,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
       amount: double.parse(_amountController.text.trim().replaceAll(',', '.')),
       description: description.isEmpty ? null : description,
       subcategory: subcategory.isEmpty ? null : subcategory,
+      verdict: _verdict,
     );
 
     final provider = context.read<ExpenseProvider>();

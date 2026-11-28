@@ -13,7 +13,7 @@ import 'package:server_app/services/ai_service.dart';
 /// as `c`: the table stores `category_id`, the API returns the name.
 const _expenseColumns =
     'e.id, e.title, c.name AS category, e.subcategory, '
-    'e.description, e.amount, e.timestamp';
+    'e.description, e.amount, e.verdict, e.timestamp';
 
 /// Joins the category name onto the expense rows named `e`.
 const _joinCategory = 'JOIN categories c ON c.id = e.category_id';
@@ -38,24 +38,48 @@ Expense _rowToExpense(ResultRow row) {
     subcategory: map['subcategory'] as String?,
     description: map['description'] as String?,
     amount: double.parse(map['amount'] as String),
+    verdict: map['verdict'] as int?,
     timestamp: map['timestamp'] as DateTime,
   );
 }
 
-/// Returns the request body as an [ExpenseInput], or null if it is not a
-/// JSON object with all required keys.
+/// The validated request body of a create or update.
+///
+/// [ExpenseInput] is null if the body is not a JSON object with all required
+/// keys, [verdictValid] is false if it carries an invalid `verdict`.
+typedef _ParsedBody = ({ExpenseInput? input, bool verdictValid});
+
+/// Parses the request body into an [ExpenseInput].
 ///
 /// The explicit key check matters: the generated `fromJson` only checks
 /// required keys inside an `assert()`, which is stripped in production builds.
-ExpenseInput? _parseExpenseInput(Object? json) {
+/// The same goes for `verdict`: `fromJson` keeps any int (also 3) and turns
+/// a wrong type (`"2"`, `1.5`) silently into null, and the `minimum`/
+/// `maximum` from api.yaml are only doc comments in the generated code. So
+/// the raw JSON value is checked here, before `fromJson` sees it.
+_ParsedBody _parseExpenseInput(Object? json) {
   if (json is! Map ||
       !ExpenseInput.requiredKeys.every(
         (key) => json.containsKey(key) && json[key] != null,
       )) {
-    return null;
+    return (input: null, verdictValid: true);
   }
-  return ExpenseInput.fromJson(json);
+  return (
+    input: ExpenseInput.fromJson(json),
+    verdictValid: _isValidVerdict(json['verdict']),
+  );
 }
+
+const _invalidVerdict =
+    'Field "verdict" must be an integer from $minVerdict to $maxVerdict.';
+
+/// A request's `verdict` is valid if it is absent/null or an `int` in
+/// [minVerdict]..[maxVerdict]. Stricter than the AI parser on purpose: the
+/// client is our own code, so a wrong type is a bug to report (400), while
+/// the AI's output is untrusted text that is normalized to null instead.
+bool _isValidVerdict(Object? value) =>
+    value == null ||
+    (value is int && value >= minVerdict && value <= maxVerdict);
 
 /// Largest absolute value `NUMERIC(12, 2)` can store is 9,999,999,999.99.
 const _amountLimit = 1e10;
@@ -97,9 +121,14 @@ Future<Response> listExpensesHandler(Request request, Session db) async {
 Future<Response> createExpenseHandler(Request request, Session db) async {
   try {
     final userId = userIdOf(request);
-    final input = _parseExpenseInput(jsonDecode(await request.readAsString()));
+    final (:input, :verdictValid) = _parseExpenseInput(
+      jsonDecode(await request.readAsString()),
+    );
     if (input == null) {
       return Response.badRequest(body: 'Invalid expense payload.');
+    }
+    if (!verdictValid) {
+      return Response.badRequest(body: _invalidVerdict);
     }
     final amount = _amountToNumeric(input.amount);
     if (amount == null) {
@@ -121,9 +150,11 @@ Future<Response> createExpenseHandler(Request request, Session db) async {
       Sql.named('''
         WITH e AS (
           INSERT INTO expenses
-            (user_id, category_id, title, subcategory, description, amount)
+            (user_id, category_id, title, subcategory, description, amount,
+             verdict)
           VALUES
-            (@userId, @categoryId, @title, @subcategory, @description, @amount)
+            (@userId, @categoryId, @title, @subcategory, @description, @amount,
+             @verdict)
           RETURNING *
         )
         SELECT $_expenseColumns FROM e $_joinCategory
@@ -135,6 +166,7 @@ Future<Response> createExpenseHandler(Request request, Session db) async {
         'subcategory': input.subcategory,
         'description': input.description,
         'amount': TypedValue(Type.numeric, amount),
+        'verdict': TypedValue(Type.smallInteger, input.verdict),
       },
     );
     final expense = _rowToExpense(rows.first);
@@ -170,9 +202,14 @@ Future<Response> updateExpenseHandler(
       return Response.notFound('Expense not found.');
     }
 
-    final input = _parseExpenseInput(jsonDecode(await request.readAsString()));
+    final (:input, :verdictValid) = _parseExpenseInput(
+      jsonDecode(await request.readAsString()),
+    );
     if (input == null) {
       return Response.badRequest(body: 'Invalid expense payload.');
+    }
+    if (!verdictValid) {
+      return Response.badRequest(body: _invalidVerdict);
     }
     final amount = _amountToNumeric(input.amount);
     if (amount == null) {
@@ -191,7 +228,7 @@ Future<Response> updateExpenseHandler(
           UPDATE expenses
           SET title = @title, category_id = @categoryId,
               subcategory = @subcategory, description = @description,
-              amount = @amount
+              amount = @amount, verdict = @verdict
           WHERE id = @id AND user_id = @userId
           RETURNING *
         )
@@ -205,6 +242,9 @@ Future<Response> updateExpenseHandler(
         'subcategory': input.subcategory,
         'description': input.description,
         'amount': TypedValue(Type.numeric, amount),
+        // Full replace like every other field: the client sends the stored
+        // verdict back, so an edit keeps it; omitting it clears it.
+        'verdict': TypedValue(Type.smallInteger, input.verdict),
       },
     );
     // The row can vanish between the existence check and the UPDATE if a
@@ -312,6 +352,7 @@ void _logClassification({
       'parsed_subcategory': input.subcategory,
       'parsed_description': input.description,
       'parsed_amount': input.amount,
+      'parsed_verdict': input.verdict,
       'was_new_category': wasNew,
     };
     File(path)
