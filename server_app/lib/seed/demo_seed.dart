@@ -17,6 +17,36 @@ const defaultSeedPasswords = {
   'bob': 'bob-demo-2026',
 };
 
+/// Where a demo expense lands in time, relative to the moment of seeding.
+///
+/// A sealed class: the compiler knows these two subclasses are the only
+/// ones, so a `switch` over a placement must handle both and needs no
+/// default branch.
+sealed class DemoPlacement {
+  const DemoPlacement();
+}
+
+/// The local calendar day [daysAgo] days before the seeding day. Used for
+/// the recent rows that drive the mood. 0 would be today, which could lie
+/// in the future depending on the time of day, so the minimum is 1.
+final class RelativeDays extends DemoPlacement {
+  final int daysAgo;
+
+  const RelativeDays(this.daysAgo);
+}
+
+/// A fixed [day] in the calendar month [monthsBack] months before the
+/// reference month (see [DemoData.referenceMonth]). Used for the older
+/// history, so a month-over-month comparison sees whole calendar months no
+/// matter on which day the seed runs. [day] stops at 28 so it exists in
+/// every month.
+final class CalendarDay extends DemoPlacement {
+  final int monthsBack;
+  final int day;
+
+  const CalendarDay({required this.monthsBack, required this.day});
+}
+
 /// One expense from `demo_data.json`. The verdict and Pfennig Fuchser's
 /// comment are fixed, so seeding never calls `/classify` or the LLM.
 class DemoExpense {
@@ -26,10 +56,7 @@ class DemoExpense {
   final double amount;
   final int verdict;
   final String description;
-
-  /// Days before today (local time); 0 would be today, which could lie in
-  /// the future depending on [hour]/[minute], so the file uses 1 and more.
-  final int daysAgo;
+  final DemoPlacement placement;
   final int hour;
   final int minute;
 
@@ -40,14 +67,15 @@ class DemoExpense {
     required this.amount,
     required this.verdict,
     required this.description,
-    required this.daysAgo,
+    required this.placement,
     required this.hour,
     required this.minute,
   });
 
   /// Parses one entry. Throws a [FormatException] naming the entry if a
   /// field is missing, has the wrong type or is out of range, so a typo in
-  /// the JSON fails before anything is written.
+  /// the JSON fails before anything is written. The placement is either
+  /// `daysAgo` or both `monthsBack` and `day`, never a mix.
   factory DemoExpense.fromJson(Map<String, dynamic> json) {
     final title = json['title'];
     final category = json['category'];
@@ -55,7 +83,7 @@ class DemoExpense {
     final amount = json['amount'];
     final verdict = json['verdict'];
     final description = json['description'];
-    final daysAgo = json['daysAgo'];
+    final placement = _placementFrom(json);
     final time = _timePattern.firstMatch('${json['time']}');
 
     if (title is! String ||
@@ -67,8 +95,7 @@ class DemoExpense {
         verdict < -2 ||
         verdict > 2 ||
         description is! String ||
-        daysAgo is! int ||
-        daysAgo < 1 ||
+        placement == null ||
         time == null) {
       throw FormatException('Invalid demo expense: ${jsonEncode(json)}');
     }
@@ -86,7 +113,7 @@ class DemoExpense {
       amount: amount.toDouble(),
       verdict: verdict,
       description: description,
-      daysAgo: daysAgo,
+      placement: placement,
       hour: hour,
       minute: minute,
     );
@@ -94,18 +121,28 @@ class DemoExpense {
 
   static final _timePattern = RegExp(r'^(\d{2}):(\d{2})$');
 
-  /// The timestamp relative to [now]: the local calendar day [daysAgo] days
-  /// earlier at [hour]:[minute]. `DateTime(y, m, d - n)` normalizes day
-  /// underflow into the previous month, so no manual month arithmetic.
-  DateTime timestampFrom(DateTime now) {
-    final local = now.toLocal();
-    return DateTime(
-      local.year,
-      local.month,
-      local.day - daysAgo,
-      hour,
-      minute,
-    ).toUtc();
+  /// Null for any invalid combination; the caller turns that into the
+  /// [FormatException] with the whole entry.
+  static DemoPlacement? _placementFrom(Map<String, dynamic> json) {
+    final hasDaysAgo = json.containsKey('daysAgo');
+    final hasCalendar =
+        json.containsKey('monthsBack') || json.containsKey('day');
+    if (hasDaysAgo && !hasCalendar) {
+      final daysAgo = json['daysAgo'];
+      return daysAgo is int && daysAgo >= 1 ? RelativeDays(daysAgo) : null;
+    }
+    if (hasCalendar && !hasDaysAgo) {
+      final monthsBack = json['monthsBack'];
+      final day = json['day'];
+      if (monthsBack is int &&
+          monthsBack >= 1 &&
+          day is int &&
+          day >= 1 &&
+          day <= 28) {
+        return CalendarDay(monthsBack: monthsBack, day: day);
+      }
+    }
+    return null;
   }
 }
 
@@ -125,12 +162,71 @@ class DemoData {
 
   List<String> get usernames => [for (final user in users) user.username];
 
+  /// The largest `daysAgo` in the whole file (all users), or null if no
+  /// entry uses `daysAgo`.
+  int? get _oldestDaysAgo {
+    int? oldest;
+    for (final user in users) {
+      for (final expense in user.expenses) {
+        if (expense.placement case RelativeDays(:final daysAgo)
+            when oldest == null || daysAgo > oldest) {
+          oldest = daysAgo;
+        }
+      }
+    }
+    return oldest;
+  }
+
+  /// The local calendar month (day 1) of the oldest `daysAgo` entry when
+  /// seeding at [now]. [CalendarDay] entries count back from this month, so
+  /// they always lie in whole months before every `daysAgo` entry, e.g.
+  /// seeding on 28 November, 30 November or 1 December puts all `daysAgo`
+  /// rows in November and `monthsBack: 1` in October.
+  DateTime referenceMonth(DateTime now) {
+    final oldest = _oldestDaysAgo;
+    if (oldest == null) {
+      throw StateError('Calendar-day entries need at least one daysAgo entry.');
+    }
+    final local = now.toLocal();
+    final day = DateTime(local.year, local.month, local.day - oldest);
+    return DateTime(day.year, day.month);
+  }
+
+  /// The timestamp (UTC) of [expense] when seeding at [now], at the entry's
+  /// local [DemoExpense.hour]:[DemoExpense.minute]. `DateTime(y, m, d - n)`
+  /// and `DateTime(y, m - n, d)` normalize underflow into the previous
+  /// month or year, so there is no manual calendar arithmetic.
+  DateTime timestampOf(DemoExpense expense, DateTime now) {
+    final local = now.toLocal();
+    final DateTime timestamp;
+    switch (expense.placement) {
+      case RelativeDays(:final daysAgo):
+        timestamp = DateTime(
+          local.year,
+          local.month,
+          local.day - daysAgo,
+          expense.hour,
+          expense.minute,
+        );
+      case CalendarDay(:final monthsBack, :final day):
+        final reference = referenceMonth(now);
+        timestamp = DateTime(
+          reference.year,
+          reference.month - monthsBack,
+          day,
+          expense.hour,
+          expense.minute,
+        );
+    }
+    return timestamp.toUtc();
+  }
+
   factory DemoData.fromJson(Map<String, dynamic> json) {
     final users = json['users'];
     if (users is! List) {
       throw const FormatException('Demo data needs a "users" list.');
     }
-    return DemoData([
+    final data = DemoData([
       for (final user in users.cast<Map<String, dynamic>>())
         DemoUser(_validUsername(user['username']), [
           for (final expense
@@ -138,6 +234,15 @@ class DemoData {
             DemoExpense.fromJson(expense),
         ]),
     ]);
+    final usesCalendarDays = data.users.any(
+      (user) => user.expenses.any((e) => e.placement is CalendarDay),
+    );
+    if (usesCalendarDays && data._oldestDaysAgo == null) {
+      throw const FormatException(
+        'Entries with monthsBack/day need at least one daysAgo entry.',
+      );
+    }
+    return data;
   }
 
   /// Reads and parses [path]. `readAsString` decodes UTF-8 by default, so the
@@ -226,7 +331,12 @@ Future<Map<String, int>> seedDemoData(
         hashes[user.username]!,
       );
       for (final expense in user.expenses) {
-        await _insertExpense(tx, userId, expense, seededAt);
+        await _insertExpense(
+          tx,
+          userId,
+          expense,
+          data.timestampOf(expense, seededAt),
+        );
       }
       counts[user.username] = user.expenses.length;
     }
@@ -238,7 +348,7 @@ Future<void> _insertExpense(
   Session tx,
   int userId,
   DemoExpense expense,
-  DateTime now,
+  DateTime timestamp,
 ) async {
   // Same find-or-create as the handlers, so a category outside the defaults
   // would be created exactly as if the user had saved it.
@@ -264,10 +374,7 @@ Future<void> _insertExpense(
       'description': expense.description,
       'amount': TypedValue(Type.numeric, expense.amount.toStringAsFixed(2)),
       'verdict': TypedValue(Type.smallInteger, expense.verdict),
-      'timestamp': TypedValue(
-        Type.timestampWithTimezone,
-        expense.timestampFrom(now),
-      ),
+      'timestamp': TypedValue(Type.timestampWithTimezone, timestamp),
     },
   );
 }
