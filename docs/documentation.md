@@ -106,7 +106,9 @@ pro `/classify`-Aufruf eine JSON-Zeile fest (Eingabe, bekannte Kategorien, rohe
 Modellantwort, geparstes Ergebnis inkl. `parsed_subcategory` und
 `parsed_description`, `was_new_category`). Es ist **kein** Nutzer-Feature und
 wird **nicht** in der App-DB gespeichert; es dient allein der Analyse des
-Modellverhaltens fuer diese Ausarbeitung (vgl. Journal 7, 8, 9).
+Modellverhaltens fuer diese Ausarbeitung (vgl. Journal 7, 8, 9). Seit Step 9
+ist die Datei in `.gitignore`; ein kuratierter Auszug liegt in
+`docs/classification_log.sample.jsonl`.
 
 ### 3.4 API-Endpunkte
 
