@@ -72,6 +72,14 @@ void main() {
       });
     });
 
+    // Divided by 10 instead of n, each of these would land in neutral.
+    test('fewer than 10 averages over the verdicts that exist', () {
+      expect(moodFromVerdicts(const [-2]), Mood.despairing);
+      expect(moodFromVerdicts(const [-1]), Mood.grumpy);
+      expect(moodFromVerdicts(const [1]), Mood.content);
+      expect(moodFromVerdicts(const [2, 2, 2]), Mood.proud);
+    });
+
     test('only the newest 10 count', () {
       final verdicts = [...List.filled(10, 2), ...List.filled(30, -2)];
       expect(moodFromVerdicts(verdicts), Mood.proud);

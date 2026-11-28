@@ -202,8 +202,10 @@ void main() {
       expect(await listedVerdict(), isNull);
     });
 
+    // 400 from the handler, before the DB: 3/-3 would hit the CHECK
+    // constraint, 40000 would overflow SMALLINT; both would be a 500.
     test('createExpense with verdict out of range returns 400', () async {
-      for (final bad in [3, -3]) {
+      for (final bad in [3, -3, 40000]) {
         final response = await alice.postJson('/expenses', expense(bad));
         expect(response.statusCode, 400, reason: 'verdict $bad');
         expect(response.body, contains('"verdict"'));
@@ -255,9 +257,10 @@ void main() {
         'one', () async {
       final id = await createWithVerdict(2);
 
-      for (final bad in [3, -3, '2', 1.5]) {
+      for (final bad in [3, -3, 40000, '2', 1.5]) {
         final response = await alice.putJson('/expenses/$id', expense(bad));
         expect(response.statusCode, 400, reason: 'verdict $bad');
+        expect(response.body, contains('"verdict"'));
       }
       expect(await listedVerdict(), 2);
     });
