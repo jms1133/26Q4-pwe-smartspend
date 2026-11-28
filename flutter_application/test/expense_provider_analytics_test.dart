@@ -55,35 +55,40 @@ void main() {
       expect(byCategory.keys.first, 'transport');
     });
 
-    test('spendBySubcategory groups by subcategory, missing under "(none)"',
-        () async {
-      final provider = await providerWith([
-        _expense(
+    test(
+      'spendBySubcategory groups by subcategory, missing under "(none)"',
+      () async {
+        final provider = await providerWith([
+          _expense(
             id: 1,
             category: 'insurance',
             amount: 30,
             timestamp: now,
-            subcategory: 'pet'),
-        _expense(
+            subcategory: 'pet',
+          ),
+          _expense(
             id: 2,
             category: 'shopping',
             amount: 70,
             timestamp: now,
-            subcategory: 'pet'),
-        _expense(id: 3, category: 'food', amount: 10, timestamp: now),
-        _expense(
+            subcategory: 'pet',
+          ),
+          _expense(id: 3, category: 'food', amount: 10, timestamp: now),
+          _expense(
             id: 4,
             category: 'food',
             amount: 5,
             timestamp: now,
-            subcategory: '   '),
-      ]);
+            subcategory: '   ',
+          ),
+        ]);
 
-      final bySub = provider.spendBySubcategory;
+        final bySub = provider.spendBySubcategory;
 
-      expect(bySub, {'pet': 100.0, '(none)': 15.0});
-      expect(bySub.keys.first, 'pet');
-    });
+        expect(bySub, {'pet': 100.0, '(none)': 15.0});
+        expect(bySub.keys.first, 'pet');
+      },
+    );
 
     test('topCategory returns the highest-spending category', () async {
       final provider = await providerWith([
@@ -115,15 +120,17 @@ void main() {
       final provider = await providerWith([
         _expense(id: 1, category: 'food', amount: 10, timestamp: now),
         _expense(
-            id: 2,
-            category: 'food',
-            amount: 5,
-            timestamp: DateTime(2026, 3, 1)),
+          id: 2,
+          category: 'food',
+          amount: 5,
+          timestamp: DateTime(2026, 3, 1),
+        ),
         _expense(
-            id: 3,
-            category: 'food',
-            amount: 100,
-            timestamp: DateTime(2026, 2, 28)),
+          id: 3,
+          category: 'food',
+          amount: 100,
+          timestamp: DateTime(2026, 2, 28),
+        ),
       ]);
 
       expect(provider.currentMonthTotal(now: now), 15);
@@ -135,10 +142,11 @@ void main() {
         _expense(id: 1, category: 'food', amount: 10, timestamp: now),
         _expense(id: 2, category: 'food', amount: 5, timestamp: now),
         _expense(
-            id: 3,
-            category: 'food',
-            amount: 100,
-            timestamp: DateTime(2026, 1, 10)),
+          id: 3,
+          category: 'food',
+          amount: 100,
+          timestamp: DateTime(2026, 1, 10),
+        ),
       ]);
 
       expect(provider.currentMonthCount(now: now), 2);
@@ -148,10 +156,11 @@ void main() {
       final provider = await providerWith([
         _expense(id: 1, category: 'food', amount: 120, timestamp: now),
         _expense(
-            id: 2,
-            category: 'food',
-            amount: 100,
-            timestamp: DateTime(2026, 2, 10)),
+          id: 2,
+          category: 'food',
+          amount: 100,
+          timestamp: DateTime(2026, 2, 10),
+        ),
       ]);
 
       expect(provider.monthOverMonthChange(now: now), closeTo(0.2, 1e-9));
@@ -161,10 +170,11 @@ void main() {
       final provider = await providerWith([
         _expense(id: 1, category: 'food', amount: 50, timestamp: now),
         _expense(
-            id: 2,
-            category: 'food',
-            amount: 100,
-            timestamp: DateTime(2026, 2, 10)),
+          id: 2,
+          category: 'food',
+          amount: 100,
+          timestamp: DateTime(2026, 2, 10),
+        ),
       ]);
 
       expect(provider.monthOverMonthChange(now: now), closeTo(-0.5, 1e-9));
@@ -182,10 +192,11 @@ void main() {
       final provider = await providerWith([
         _expense(id: 1, category: 'food', amount: 10, timestamp: now),
         _expense(
-            id: 2,
-            category: 'food',
-            amount: 30,
-            timestamp: DateTime(2026, 1, 5)),
+          id: 2,
+          category: 'food',
+          amount: 30,
+          timestamp: DateTime(2026, 1, 5),
+        ),
       ]);
 
       final byMonth = provider.spendByMonth(months: 6, now: now);
@@ -206,15 +217,86 @@ void main() {
     test('spendByMonth ignores expenses outside the window', () async {
       final provider = await providerWith([
         _expense(
-            id: 1,
-            category: 'food',
-            amount: 999,
-            timestamp: DateTime(2025, 1, 1)),
+          id: 1,
+          category: 'food',
+          amount: 999,
+          timestamp: DateTime(2025, 1, 1),
+        ),
       ]);
 
       final byMonth = provider.spendByMonth(months: 6, now: now);
 
       expect(byMonth.values.every((v) => v == 0), isTrue);
     });
+
+    test('month getters bucket by local time, not UTC', () async {
+      // 23:30 UTC on 30 November is 00:30 on 1 December in Berlin.
+      final lateUtc = DateTime.utc(2026, 11, 30, 23, 30);
+      final local = lateUtc.toLocal();
+      final provider = await providerWith([
+        _expense(id: 1, category: 'food', amount: 10, timestamp: lateUtc),
+      ]);
+      final month = DateTime(local.year, local.month);
+
+      expect(provider.currentMonthTotal(now: month), 10);
+      expect(provider.currentMonthCount(now: month), 1);
+      expect(provider.spendByCategoryForMonth(local.year, local.month), {
+        'food': 10.0,
+      });
+      expect(provider.oldestMonth, month);
+      expect(provider.spendByMonth(months: 1, now: month).values.single, 10);
+      if (local.timeZoneOffset > Duration.zero) {
+        expect(month, DateTime(2026, 12));
+        expect(provider.currentMonthTotal(now: DateTime(2026, 11)), 0);
+      }
+    });
+
+    test(
+      'spendByCategoryForMonth sums one month and sorts descending',
+      () async {
+        final provider = await providerWith([
+          _expense(id: 1, category: 'food', amount: 10, timestamp: now),
+          _expense(id: 2, category: 'transport', amount: 25, timestamp: now),
+          _expense(id: 3, category: 'food', amount: 5, timestamp: now),
+          _expense(
+            id: 4,
+            category: 'housing',
+            amount: 500,
+            timestamp: DateTime(2026, 2, 10),
+          ),
+        ]);
+
+        final march = provider.spendByCategoryForMonth(2026, 3);
+
+        expect(march, {'transport': 25.0, 'food': 15.0});
+        expect(march.keys.first, 'transport');
+        expect(provider.spendByCategoryForMonth(2026, 2), {'housing': 500.0});
+        expect(provider.spendByCategoryForMonth(2026, 1), isEmpty);
+      },
+    );
+
+    test(
+      'oldestMonth is the month of the oldest expense, null when empty',
+      () async {
+        final provider = await providerWith([
+          _expense(id: 1, category: 'food', amount: 10, timestamp: now),
+          _expense(
+            id: 2,
+            category: 'food',
+            amount: 5,
+            timestamp: DateTime(2025, 11, 20, 18),
+          ),
+          _expense(
+            id: 3,
+            category: 'food',
+            amount: 5,
+            timestamp: DateTime(2026, 1, 2),
+          ),
+        ]);
+
+        expect(provider.oldestMonth, DateTime(2025, 11));
+        expect((await providerWith([])).oldestMonth, isNull);
+      },
+    );
   });
 }

@@ -80,7 +80,7 @@ class ExpenseProvider extends ChangeNotifier {
       buckets[_monthKey(month)] = 0;
     }
     for (final expense in _expenses) {
-      final key = _monthKey(expense.timestamp);
+      final key = _monthKey(_localTime(expense));
       if (buckets.containsKey(key)) {
         buckets[key] = buckets[key]! + expense.amount;
       }
@@ -111,14 +111,37 @@ class ExpenseProvider extends ChangeNotifier {
     return (currentMonthTotal(now: now) - last) / last;
   }
 
-  /// Number of expenses recorded in the current calendar month.
+  /// Number of expenses recorded in the calendar month of [now].
   int currentMonthCount({DateTime? now}) {
     final anchor = now ?? DateTime.now();
-    return _expenses
-        .where((e) =>
-            e.timestamp.year == anchor.year &&
-            e.timestamp.month == anchor.month)
-        .length;
+    return _inMonth(anchor.year, anchor.month).length;
+  }
+
+  /// Spend per category in one local calendar month, sorted from highest to
+  /// lowest. Categories without spend in that month are omitted.
+  Map<String, double> spendByCategoryForMonth(int year, int month) {
+    final totals = <String, double>{};
+    for (final expense in _inMonth(year, month)) {
+      totals.update(
+        expense.category,
+        (value) => value + expense.amount,
+        ifAbsent: () => expense.amount,
+      );
+    }
+    final sorted = totals.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return {for (final entry in sorted) entry.key: entry.value};
+  }
+
+  /// The local calendar month (day 1) of the oldest expense, or null when
+  /// there are none. The analytics month stepper stops here.
+  DateTime? get oldestMonth {
+    DateTime? oldest;
+    for (final expense in _expenses) {
+      final local = _localTime(expense);
+      if (oldest == null || local.isBefore(oldest)) oldest = local;
+    }
+    return oldest == null ? null : DateTime(oldest.year, oldest.month);
   }
 
   /// The highest-spending category value overall, or `null` when there are no
@@ -161,9 +184,19 @@ class ExpenseProvider extends ChangeNotifier {
       return byTime != 0 ? byTime : b.id.compareTo(a.id);
     });
 
-  double _totalForMonth(int year, int month) => _expenses
-      .where((e) => e.timestamp.year == year && e.timestamp.month == month)
-      .fold(0.0, (sum, e) => sum + e.amount);
+  /// The API sends timestamps in UTC and `DateTime.parse` keeps them in UTC.
+  /// Months are the user's calendar months, so every month getter converts
+  /// to local time first: 23:30 UTC on 30 November is already 1 December
+  /// in Berlin.
+  static DateTime _localTime(Expense expense) => expense.timestamp.toLocal();
+
+  Iterable<Expense> _inMonth(int year, int month) => _expenses.where((e) {
+        final local = _localTime(e);
+        return local.year == year && local.month == month;
+      });
+
+  double _totalForMonth(int year, int month) =>
+      _inMonth(year, month).fold(0.0, (sum, e) => sum + e.amount);
 
   String _monthKey(DateTime date) =>
       '${date.year.toString().padLeft(4, '0')}-'

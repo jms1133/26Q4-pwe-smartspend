@@ -56,14 +56,16 @@ class FakeBackend {
     int? verdict,
     String? description,
     DateTime? timestamp,
+    String category = 'food',
+    String? subcategory,
   }) {
     _expenses.putIfAbsent(username, () => []).add({
       'id': _nextExpenseId++,
       'title': title,
-      'category': 'food',
+      'category': category,
       'amount': amount,
       'description': description,
-      'subcategory': null,
+      'subcategory': subcategory,
       'verdict': verdict,
       'timestamp': (timestamp ?? DateTime.utc(2026, 11, 1)).toIso8601String(),
     });
