@@ -4,16 +4,10 @@ import 'dart:io';
 import 'package:postgres/postgres.dart';
 import 'package:server_app/auth/auth_services.dart';
 import 'package:server_app/auth/rate_limiter.dart';
-import 'package:server_app/db/default_categories.dart';
+import 'package:server_app/auth/user_store.dart';
 import 'package:shelf/shelf.dart';
 
 final _usernamePattern = RegExp(r'^[a-z0-9._-]{3,32}$');
-
-const _minPasswordBytes = 8;
-
-/// bcrypt only uses the first 72 bytes of a password and silently ignores
-/// the rest, so longer passwords are rejected instead of being truncated.
-const _maxPasswordBytes = 72;
 
 /// Validated, normalized credentials from a request body.
 typedef _Credentials = ({String username, String password});
@@ -42,30 +36,9 @@ Future<Response> registerHandler(
 
     final int userId;
     try {
-      // One transaction: a user without categories (or categories without
-      // a user) can never be committed.
-      userId = await db.runTx((tx) async {
-        final rows = await tx.execute(
-          Sql.named('''
-            INSERT INTO users (username, password_hash)
-            VALUES (@username, @hash)
-            RETURNING id
-          '''),
-          parameters: {'username': credentials.username, 'hash': passwordHash},
-        );
-        final id = rows.first[0] as int;
-        await tx.execute(
-          Sql.named('''
-            INSERT INTO categories (user_id, name)
-            SELECT @userId, unnest(@names)
-          '''),
-          parameters: {
-            'userId': id,
-            'names': TypedValue(Type.textArray, defaultCategoryNames),
-          },
-        );
-        return id;
-      });
+      userId = await db.runTx(
+        (tx) => createUserWithDefaults(tx, credentials.username, passwordHash),
+      );
     } on UniqueViolationException catch (e) {
       // Checking the database's unique index instead of a SELECT first: two
       // simultaneous registrations of the same name can't both pass.
@@ -162,14 +135,9 @@ Future<Response> loginHandler(
   }
 
   final password = json['password'] as String;
-  final passwordBytes = utf8.encode(password).length;
-  if (passwordBytes < _minPasswordBytes || passwordBytes > _maxPasswordBytes) {
-    return (
-      credentials: null,
-      error:
-          'Password must be $_minPasswordBytes-$_maxPasswordBytes bytes '
-          'long (UTF-8).',
-    );
+  final passwordError = passwordLengthError(password);
+  if (passwordError != null) {
+    return (credentials: null, error: passwordError);
   }
 
   return (credentials: (username: username, password: password), error: null);
