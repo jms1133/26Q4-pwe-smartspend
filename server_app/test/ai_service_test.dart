@@ -205,6 +205,15 @@ Hope that helps!
       }
     });
 
+    test('forbids reusing the example wording, after the examples', () {
+      const rule = 'never reuse their wording';
+      expect(prompt, contains(rule));
+      expect(
+        prompt.indexOf(rule),
+        greaterThan(prompt.lastIndexOf('"verdict": $maxVerdict}')),
+      );
+    });
+
     test('contains the user text and the known categories', () {
       expect(prompt, contains('User text: "15€ cinema"'));
       expect(prompt, contains('Existing categories are: food'));

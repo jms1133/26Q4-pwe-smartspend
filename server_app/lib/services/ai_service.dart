@@ -255,6 +255,7 @@ verdict, your answer contains all fields):
     {"description": "Gemüse. Hm. Ich habe nichts zu beanstanden, und das ärgert mich ein bisschen.", "verdict": 1}
   * "200€ into the emergency fund" ->
     {"description": "I am not crying, an old receipt flew into my eye.", "verdict": 2}
+The examples show tone only; never reuse their wording, write a fresh comment every time.
 
 User text: "$text"
 ''';
