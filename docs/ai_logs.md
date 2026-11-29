@@ -5,14 +5,13 @@ earlier Context / Interaction / Reflection format; new entries use the template 
 Julian's own reflections are in `ai_engineering_journal.md`.
 
 ## Template
-### Entry N – <feature> (YYYY-MM-DD, branch)
-- **Goal:** what Julian asked for
-- **Key prompts:** Julian's most important prompts
-- **AI output:** main code and architecture decisions, with file names
-- **Alternatives considered:** and why they were rejected
-- **Problems and corrections:** AI mistakes, and what Julian changed or rejected
-- **Verification:** tests added, results, manual checks
-- **Open questions:**
+### Entry N – <feature> (YYYY-MM-DD, PR #NN)
+- **Asked:** one line, what Julian wanted
+- **Built:** one line, the core of the solution (at most 3 file names)
+- **Decided:** at most 2 lines, "X over Y, because Z"
+- **Corrected:** at most 3 lines, what the AI got wrong or Julian changed
+- **Lesson:** one line, the surprise or insight worth a journal paragraph
+- **Open:** optional, one line
 
 ---
 
@@ -788,3 +787,11 @@ Phase 0 runs as one sequential session. One subsection per step, each using the 
 - **Open questions:**
   - `bin/seed.dart` has no test (like `bin/server.dart`); it may lower new coverage in SonarQube.
   - Removal of `demotest` pending Julian's OK on the psql command.
+
+### Entry 15 – Demo polish (2026-11-29, PR #24)
+- **Asked:** November vs October comparison on 1 December, detail view with full comment and verdict hamster, two-month seed.
+- **Built:** month stepper on the analytics card, detail bottom sheet, seed rows with monthsBack + day (`demo_seed.dart`, `expense_detail_sheet.dart`).
+- **Decided:** stepper over seed tricks, because the comparison would break on every 1st anyway. Default = current month over "newest month with data", because the latter surprises real users.
+- **Corrected:** added guards for previous month = 0 (Infinity %) and empty current month ("saving 100 %"); fixed an implausible 59,99 € family plan and a tense error in the seed; silent timezone if-branch became a visible skip.
+- **Lesson:** the agent found that seed data alone could not fix the demo, because the bug was in the comparison logic itself. Reading the existing code before planning paid off.
+- **Open:** run CI tests with TZ=Europe/Berlin (after 1 December).

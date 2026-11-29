@@ -24,10 +24,9 @@ Roadmap and agent phases: `docs/development-plan.md` (read when starting a phase
 1. **MoSCoW:** Must-haves before Should/Could. Follow the order in the development plan.
 2. **OpenAPI:** Never edit `openapi/`. Change `api.yaml`, then tell me to regenerate.
 3. **Tests:** Write tests for every new handler and Provider before a feature counts as done.
-4. **AI logs:** After a significant feature, bug fix or architecture decision, write a log
-   entry using the template at the top of `docs/ai_logs.md`. Facts only, no reflection.
-   In the main session, append it to `docs/ai_logs.md`. Parallel agents put it in their
-   final summary instead; the main session appends it after merging.
+4. **AI log:** one entry per PR in `docs/ai_logs.md`, short template, at most
+   8 lines, no hashes, test lists or file lists. Written in the PR's docs
+   commit, never as a separate commit. Never edit old entries.
 5. **Journal:** Never write or edit `docs/ai_engineering_journal.md`. Julian writes it himself.
 6. **State:** Only the main session updates `.claude/current_state.md`, at the end of a session
    or after merging. Parallel agents never edit it.
@@ -44,20 +43,29 @@ Roadmap and agent phases: `docs/development-plan.md` (read when starting a phase
     approved, write the agreed decisions into `docs/development-plan.md` under
     that step before writing code.
 11. **Done checklist:** every step brief ends with a numbered done list. The
-    final report answers each item with evidence (command output, test names)
-    or says "not done". Items marked "Julian" are mine to verify.
+    final report answers each item in one line ("done", "not done", or the key
+    result). Items marked "Julian" are mine to verify.
 12. Update `.claude/current_state.md` when a step's PR is ready, after a
     merge, and at session end — not after every commit. Also update it
     before a long pause or when the context is getting long, so a new
     session can resume. Keep it short: branches, what's done, what's next,
-    open points. Decisions live in the brief, details in the AI log; don't
+    open points. Decisions live in the brief, details in the PR; don't
     repeat them here.
 
 ## How to explain things to me
-- Write complete, production-ready code; don't withhold it. Explain the "why".
+- Be brief: bullet points, one line each, no filler, don't restate my request.
 - I know SQL and relational databases well: skip DB theory.
-- I'm a beginner in Dart, Flutter and shelf: explain async/await, typing,
-  JSON-to-object mapping and the widget lifecycle, using database analogies where helpful.
+- I'm a beginner in Dart, Flutter and shelf: explain new concepts (async/await,
+  typing, JSON mapping, widget lifecycle) in 1–2 lines, with a DB analogy if it helps.
+- Write complete, production-ready code; explain the "why" in one line, not a paragraph.
+- Checkpoint reports use exactly this shape:
+  **Done:** what changed (max 5 bullets)
+  **Checks:** one line per command (e.g. "flutter test 114/114")
+  **Needs you:** numbered decisions or manual checks, so I can answer "1 yes, 2 no"
+- No test lists, file inventories or command output unless I ask.
+- Tables only for data I must review (e.g. seed rows).
+- Longer explanations only when something failed, surprised you or needs a
+  decision: what happened, why, options.
 
 ## Commands
 SDK is not on PATH, prepend:
