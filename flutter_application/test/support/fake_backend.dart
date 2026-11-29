@@ -56,14 +56,16 @@ class FakeBackend {
     int? verdict,
     String? description,
     DateTime? timestamp,
+    String category = 'food',
+    String? subcategory,
   }) {
     _expenses.putIfAbsent(username, () => []).add({
       'id': _nextExpenseId++,
       'title': title,
-      'category': 'food',
+      'category': category,
       'amount': amount,
       'description': description,
-      'subcategory': null,
+      'subcategory': subcategory,
       'verdict': verdict,
       'timestamp': (timestamp ?? DateTime.utc(2026, 11, 1)).toIso8601String(),
     });
@@ -101,6 +103,9 @@ class FakeBackend {
     final idMatch = RegExp(r'^/expenses/(\d+)$').firstMatch(path);
     if (idMatch != null && request.method == 'PUT') {
       return _replaceExpense(username, int.parse(idMatch[1]!), request);
+    }
+    if (idMatch != null && request.method == 'DELETE') {
+      return _deleteExpense(username, int.parse(idMatch[1]!));
     }
     if (path == '/categories' && request.method == 'GET') {
       return _json(const []);
@@ -141,6 +146,14 @@ class FakeBackend {
     };
     list[index] = replaced;
     return _json(replaced);
+  }
+
+  http.Response _deleteExpense(String username, int id) {
+    final list = _expenses[username] ?? [];
+    final before = list.length;
+    list.removeWhere((e) => e['id'] == id);
+    if (list.length == before) return http.Response('Expense not found.', 404);
+    return http.Response('', 204);
   }
 
   http.Response _register(http.Request request) {

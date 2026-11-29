@@ -12,6 +12,10 @@ import 'package:server_app/seed/demo_seed.dart';
 ///     dart run bin/seed.dart [--database smart_spend_demo]
 ///
 /// Never called by the server, the migrations or CI.
+///
+/// The analytics comparison then shows the month of the recent rows against
+/// the month before; seeding before the 27th of a month shifts both months
+/// back by one.
 Future<void> main(List<String> args) async {
   final parser = ArgParser()
     ..addOption(

@@ -1,25 +1,12 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:flutter_application_1/app_services.dart';
 import 'package:flutter_application_1/models/mood.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/demo_seed_fixture.dart';
 import 'support/fake_backend.dart';
-
-/// The seed data the server script writes (Step 10). `flutter test` runs in
-/// `flutter_application/`, so the path is relative to that.
-const _seedFile = '../server_app/seed/demo_data.json';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-
-  final seed = jsonDecode(File(_seedFile).readAsStringSync()) as Map;
-  final users = {
-    for (final user in (seed['users'] as List).cast<Map<String, dynamic>>())
-      user['username'] as String: (user['expenses'] as List)
-          .cast<Map<String, dynamic>>(),
-  };
 
   late FakeBackend backend;
   late AppServices services;
@@ -33,41 +20,19 @@ void main() {
     services.apiClient.client = backend.client;
   });
 
-  /// Loads [username]'s seed expenses into the fake backend and logs in.
-  /// They are added oldest first, the reverse of the file and of the real
-  /// API, so the mood only comes out right if the provider sorts by time.
-  Future<void> loadSeedUser(String username) async {
-    final seededAt = DateTime.utc(2026, 12, 1, 9);
-    backend.users[username] = '$username-password';
-    for (final e in users[username]!.reversed) {
-      final [hour, minute] = (e['time'] as String)
-          .split(':')
-          .map(int.parse)
-          .toList();
-      final day = seededAt.subtract(Duration(days: e['daysAgo'] as int));
-      backend.addExpense(
-        username,
-        e['title'] as String,
-        (e['amount'] as num).toDouble(),
-        verdict: e['verdict'] as int,
-        description: e['description'] as String,
-        timestamp: DateTime.utc(day.year, day.month, day.day, hour, minute),
-      );
-    }
-    await services.auth.login(username, '$username-password');
-    await services.expenses.loadExpenses();
-  }
+  Future<void> loadSeedUser(String username) =>
+      loadSeedUserInto(backend, services, username);
 
-  test('seed file has alice and bob with 15 expenses each', () {
-    expect(users.keys, ['alice', 'bob']);
-    expect(users['alice'], hasLength(15));
-    expect(users['bob'], hasLength(15));
+  test('seed file has alice and bob with 27 expenses each', () {
+    expect(seedUsers.keys, ['alice', 'bob']);
+    expect(seedUsers['alice'], hasLength(27));
+    expect(seedUsers['bob'], hasLength(27));
   });
 
   test('seeded alice makes Pfennig Fuchser proud', () async {
     await loadSeedUser('alice');
 
-    expect(services.expenses.expenses, hasLength(15));
+    expect(services.expenses.expenses, hasLength(27));
     expect(services.expenses.mood, Mood.proud);
   });
 
@@ -77,13 +42,39 @@ void main() {
     expect(services.expenses.mood, Mood.despairing);
   });
 
+  test('seeded on 1 Dec: November vs October is -50 % for alice and '
+      '+157 % for bob', () async {
+    final november = DateTime(2026, 11, 15);
+    final expected = {
+      'alice': (nov: 402.44, oct: 804.88, change: -0.50),
+      'bob': (nov: 1103.28, oct: 429.29, change: 1.57),
+    };
+    for (final MapEntry(key: name, value: want) in expected.entries) {
+      await loadSeedUser(name);
+      final provider = services.expenses;
+
+      expect(
+        provider.currentMonthTotal(now: november),
+        closeTo(want.nov, 1e-9),
+      );
+      expect(provider.lastMonthTotal(now: november), closeTo(want.oct, 1e-9));
+      expect(
+        provider.monthOverMonthChange(now: november),
+        closeTo(want.change, 0.005),
+        reason: name,
+      );
+      expect(provider.currentMonthTotal(now: seededAt), 0, reason: name);
+      await services.auth.logout();
+    }
+  });
+
   test('the speech bubble shows the newest seeded comment', () async {
     for (final name in ['alice', 'bob']) {
       await loadSeedUser(name);
 
       expect(
         services.expenses.latestVerdictComment,
-        users[name]!.first['description'],
+        seedUsers[name]!.first['description'],
         reason: name,
       );
       await services.auth.logout();

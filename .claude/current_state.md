@@ -14,32 +14,26 @@ Entries 1–9. Phase 0 infrastructure (Steps 1–6: test port, Docker Compose +
 PostgreSQL, SQLite → PostgreSQL, SonarQube Cloud + GitHub Actions, in-process
 server tests): Entry 10. Step 7 login backend: Entry 11, merged as PR #17.
 Step 8 login UI: Entry 12, merged as PR #19. Step 9 hamster mood PoC
-(Pfennig Fuchser): Entry 13, merged as PR #21.
+(Pfennig Fuchser): Entry 13, merged as PR #21. Step 10 seed script:
+Entry 14, merged as PR #23.
 
 ## Branches
 
-- `main` at `339fcf6` (PR #22 merge), protected: required checks Backend,
+- `main` at `9b213bd` (PR #23 merge), protected: required checks Backend,
   Frontend, SonarQube Cloud scan; no reviews; Julian can bypass
   (`enforce_admins: false`). Demo fallback: tag `pre-login` on `715d9e0`;
   see open point 8.
-- Merged but not deleted: `feature/hamster-mood` (local and remote),
+- Merged but not deleted: `feature/hamster-mood`, `feature/seed-demo`,
+  `chore/state-after-hamster-mood` (local and remote),
   `chore/state-after-login-ui` (remote). Safe to delete.
-- `feature/seed-demo` (Step 10): local only, not pushed.
 
 ## Current step
 
-Step 9 – Hamster mood PoC: done and merged (PR #21, docs commit `17586a4`).
-Contract `verdict` (-2..2), migration 003, Pfennig Fuchser persona and
-prompt, mood from the newest 10 verdicts, `HamsterAvatar` + `MoodCard` with
-five 100×100 pixel-art images, palette without red, screenshots in
-`docs/screenshots/`, image tools in `tools/` (excluded from SonarQube).
-Character design: `docs/documentation.md` §3.6. Details: Entry 13.
+Step 10 – Seed script: done and merged (PR #23, `9b213bd`). Julian's review
+changes in `6cc7032`. Command in `CLAUDE.md`; details: Entry 14.
 
-Step 10 – Seed script: implemented on `feature/seed-demo`, checkpoint 2
-reached (local commits, not pushed). Command in `CLAUDE.md`; brief in
-`docs/development-plan.md`; details: Entry 14. Dev DB seeded (alice id 9,
-bob id 10, 15 expenses each). Open: Julian reviews the 30 rows, push, PR,
-Julian's Chrome check (Done 7) and CI/SonarQube (Done 8).
+Step 11 – Demo polish (analytics MoM check, two-month seed, expense detail
+view): brief in progress, not approved, no branch yet.
 
 ## Temporary data to clean up (not committed)
 
@@ -49,7 +43,7 @@ Julian's Chrome check (Done 7) and CI/SonarQube (Done 8).
 
 ## Next steps (in order, presentation on 1 December)
 
-1. Finish Step 10: review, push, PR, merge.
+1. Step 11 demo polish: brief, then `feature/demo-polish`.
 2. `docs/documentation.md` (German): architecture diagram, screenshots,
    Fazit, Docker/PostgreSQL setup, auth design. Then README.
 3. In parallel, docs-only agent: encoding and umlaut pass (open point 3)
@@ -103,12 +97,14 @@ mechanics, Rive).
 
 ## Last verification run
 
+Step 10 merge (2026-11-28): PR #23 merged as `9b213bd`; PR checks green
+(Backend, Frontend, SonarQube Cloud); CI run `46191333646` on `main` green.
+Locally before the PR: `dart test` 152/152, `flutter test` 94/94. Details:
+Entry 14.
+
 Step 9 merge (2026-11-28): PR #21 merged as `8de5091`; all PR checks green,
 SonarQube Cloud quality gate OK (new coverage 91.8 %, duplication 1.1 %);
 CI run `46177862254` on `main` green. Locally on the final code
 (`ae48a0e`, docs-only commit after it): `dart analyze lib test bin` clean,
 `dart test` 136/136; `flutter analyze` clean, `flutter test` 90/90.
 Julian: Chrome end-to-end done. Details: Entry 13.
-
-Step 8 merge (2026-11-26): PR #19 merged as `1ebf5af`; CI on `main` green.
-Details: Entry 12.

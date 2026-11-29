@@ -85,4 +85,19 @@ void main() {
       expect(moodFromVerdicts(verdicts), Mood.proud);
     });
   });
+
+  group('moodForVerdict', () {
+    test('each of the five levels', () {
+      expect(moodForVerdict(-2), Mood.despairing);
+      expect(moodForVerdict(-1), Mood.grumpy);
+      expect(moodForVerdict(0), Mood.neutral);
+      expect(moodForVerdict(1), Mood.content);
+      expect(moodForVerdict(2), Mood.proud);
+    });
+
+    test('values outside -2..2 are clamped', () {
+      expect(moodForVerdict(-7), Mood.despairing);
+      expect(moodForVerdict(3), Mood.proud);
+    });
+  });
 }

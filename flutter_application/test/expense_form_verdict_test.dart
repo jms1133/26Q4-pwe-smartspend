@@ -57,6 +57,14 @@ void main() {
 
   /// Body of the last [method] request to `/expenses` or `/expenses/{id}`;
   /// `/classify` is a POST too and must not match.
+  /// Edit lives in the detail sheet: tap the tile, then Edit.
+  Future<void> openEdit(WidgetTester tester, String title) async {
+    await tester.tap(find.text(title));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Edit'));
+    await tester.pumpAndSettle();
+  }
+
   Map<String, dynamic> lastExpenseBody(String method) => jsonDecode(
     backend.requests
         .lastWhere(
@@ -75,8 +83,7 @@ void main() {
     );
     await startLoggedIn(tester);
 
-    await tester.tap(find.byTooltip('Edit'));
-    await tester.pumpAndSettle();
+    await openEdit(tester, 'Casino');
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Title'),
       'Casino night',
@@ -94,8 +101,7 @@ void main() {
     backend.addExpense('alice', 'Manual entry', 10);
     await startLoggedIn(tester);
 
-    await tester.tap(find.byTooltip('Edit'));
-    await tester.pumpAndSettle();
+    await openEdit(tester, 'Manual entry');
     await tapVisible(tester, find.text('Save Changes'));
 
     expect(lastExpenseBody('PUT')['verdict'], isNull);

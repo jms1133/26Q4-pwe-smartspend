@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/expense_provider.dart';
+import '../util/date_format.dart';
 
 const _categoryColors = <String, Color>{
   'food': Color(0xFFEF5350),
@@ -22,8 +23,33 @@ Color _colorFor(String category) =>
 
 String _formatEuro(double value) => '${value.toStringAsFixed(2)} €';
 
-class AnalyticsScreen extends StatelessWidget {
-  const AnalyticsScreen({super.key});
+String _formatSignedEuro(double value) =>
+    '${value < 0 ? '−' : '+'}${_formatEuro(value.abs())}';
+
+/// Stateful because of the month stepper: the selected month is screen
+/// state, not app state, so it lives here and not in [ExpenseProvider]. It
+/// starts on the current month every time the screen is opened.
+class AnalyticsScreen extends StatefulWidget {
+  const AnalyticsScreen({super.key, this.now});
+
+  /// Fixed "now" for tests; null means the real clock.
+  final DateTime? now;
+
+  @override
+  State<AnalyticsScreen> createState() => _AnalyticsScreenState();
+}
+
+class _AnalyticsScreenState extends State<AnalyticsScreen> {
+  late final DateTime _now = widget.now ?? DateTime.now();
+  late final DateTime _currentMonth = DateTime(_now.year, _now.month);
+  late DateTime _selected = _currentMonth;
+
+  /// `DateTime(y, m + delta)` normalizes month 0 and 13 into the previous
+  /// or next year. setState() rebuilds the grid and the card with the new
+  /// month; the provider is not involved.
+  void _step(int delta) => setState(() {
+        _selected = DateTime(_selected.year, _selected.month + delta);
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -43,6 +69,10 @@ class AnalyticsScreen extends StatelessWidget {
             );
           }
 
+          final oldest = provider.oldestMonth ?? _currentMonth;
+          final canGoBack = _selected.isAfter(oldest);
+          final canGoForward = _selected.isBefore(_currentMonth);
+
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -53,12 +83,22 @@ class AnalyticsScreen extends StatelessWidget {
               const SizedBox(height: 16),
               _SectionCard(
                 title: 'Spending over time',
-                child: _MonthlyTrend(provider: provider),
+                child: _MonthlyTrend(provider: provider, now: _now),
               ),
               const SizedBox(height: 16),
-              _SummaryGrid(provider: provider),
+              _SummaryGrid(
+                provider: provider,
+                month: _selected,
+                isCurrentMonth: _selected == _currentMonth,
+              ),
               const SizedBox(height: 16),
-              _ComparisonCard(provider: provider),
+              _ComparisonCard(
+                provider: provider,
+                month: _selected,
+                isCurrentMonth: _selected == _currentMonth,
+                onPrevious: canGoBack ? () => _step(-1) : null,
+                onNext: canGoForward ? () => _step(1) : null,
+              ),
               const SizedBox(height: 16),
               _SectionCard(
                 title: 'Total per subcategory',
@@ -96,18 +136,28 @@ class _SectionCard extends StatelessWidget {
   }
 }
 
+/// Month total and count follow the stepper's [month]; average and top
+/// category are all-time.
 class _SummaryGrid extends StatelessWidget {
-  const _SummaryGrid({required this.provider});
+  const _SummaryGrid({
+    required this.provider,
+    required this.month,
+    required this.isCurrentMonth,
+  });
 
   final ExpenseProvider provider;
+  final DateTime month;
+  final bool isCurrentMonth;
 
   @override
   Widget build(BuildContext context) {
     final topCategory = provider.topCategory;
+    final monthLabel = isCurrentMonth ? 'This month' : monthTitle(month);
     final tiles = <Widget>[
       _StatTile(
-        label: 'This month',
-        value: _formatEuro(provider.currentMonthTotal()),
+        key: const Key('grid-month-total'),
+        label: monthLabel,
+        value: _formatEuro(provider.currentMonthTotal(now: month)),
         icon: Icons.calendar_month,
       ),
       _StatTile(
@@ -116,8 +166,9 @@ class _SummaryGrid extends StatelessWidget {
         icon: Icons.receipt_long,
       ),
       _StatTile(
-        label: 'This month count',
-        value: '${provider.currentMonthCount()}',
+        key: const Key('grid-month-count'),
+        label: '$monthLabel count',
+        value: '${provider.currentMonthCount(now: month)}',
         icon: Icons.format_list_numbered,
       ),
       _StatTile(
@@ -142,6 +193,7 @@ class _SummaryGrid extends StatelessWidget {
 
 class _StatTile extends StatelessWidget {
   const _StatTile({
+    super.key,
     required this.label,
     required this.value,
     required this.icon,
@@ -192,74 +244,169 @@ class _StatTile extends StatelessWidget {
   }
 }
 
+/// Compares the stepper's [month] with the month before it: headline,
+/// both totals and the change per category. [onPrevious] / [onNext] are null
+/// at the clamps, which disables the arrow buttons.
 class _ComparisonCard extends StatelessWidget {
-  const _ComparisonCard({required this.provider});
+  const _ComparisonCard({
+    required this.provider,
+    required this.month,
+    required this.isCurrentMonth,
+    required this.onPrevious,
+    required this.onNext,
+  });
 
   final ExpenseProvider provider;
+  final DateTime month;
+  final bool isCurrentMonth;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
 
   @override
   Widget build(BuildContext context) {
-    final change = provider.monthOverMonthChange();
-    final current = provider.currentMonthTotal();
-    final last = provider.lastMonthTotal();
+    final previous = DateTime(month.year, month.month - 1);
+    final previousName = monthNames[previous.month - 1];
+    final current = provider.currentMonthTotal(now: month);
+    final last = provider.lastMonthTotal(now: month);
+    final change = provider.monthOverMonthChange(now: month);
+    final outline = Theme.of(context).colorScheme.outline;
 
     final IconData icon;
     final Color color;
     final String headline;
 
-    if (change == null) {
+    if (isCurrentMonth && current == 0) {
+      icon = Icons.hourglass_empty;
+      color = outline;
+      headline = 'No expenses yet this month';
+    } else if (change == null) {
       icon = Icons.trending_flat;
-      color = Theme.of(context).colorScheme.outline;
-      headline = last == 0 && current == 0
-          ? 'No spending recorded this month or last month.'
-          : 'No spending last month to compare against.';
+      color = outline;
+      headline = 'No data for the previous month';
     } else if (change > 0) {
       icon = Icons.trending_up;
       color = Colors.red.shade600;
-      headline =
-          'You are spending ${(change * 100).toStringAsFixed(0)}% more than last month.';
+      headline = 'You are spending ${(change * 100).toStringAsFixed(0)}% '
+          'more than in $previousName.';
     } else if (change < 0) {
       icon = Icons.trending_down;
       color = Colors.green.shade600;
-      headline =
-          'You are saving ${(change.abs() * 100).toStringAsFixed(0)}% compared to last month.';
+      headline = 'You are saving ${(change.abs() * 100).toStringAsFixed(0)}% '
+          'compared to $previousName.';
     } else {
       icon = Icons.trending_flat;
-      color = Theme.of(context).colorScheme.outline;
-      headline = 'Your spending is flat versus last month.';
+      color = outline;
+      headline = 'Your spending is flat versus $previousName.';
     }
+
+    final deltas = _categoryDeltas(previous);
 
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: color, size: 40),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    headline,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(color: color, fontWeight: FontWeight.w600),
+            Row(
+              children: [
+                IconButton(
+                  tooltip: 'Previous month',
+                  icon: const Icon(Icons.chevron_left),
+                  onPressed: onPrevious,
+                ),
+                Expanded(
+                  child: Text(
+                    monthTitle(month),
+                    key: const Key('stepper-month'),
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'This month ${_formatEuro(current)} · '
-                    'Last month ${_formatEuro(last)}',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
+                ),
+                IconButton(
+                  tooltip: 'Next month',
+                  icon: const Icon(Icons.chevron_right),
+                  onPressed: onNext,
+                ),
+              ],
             ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(icon, color: color, size: 40),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        headline,
+                        key: const Key('comparison-headline'),
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              color: color,
+                              fontWeight: FontWeight.w600,
+                            ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${monthNames[month.month - 1]} ${_formatEuro(current)}'
+                        ' · $previousName ${_formatEuro(last)}',
+                        key: const Key('comparison-totals'),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (deltas.isNotEmpty) ...[
+              const Divider(height: 24),
+              Text(
+                'Per category vs $previousName',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 4),
+              for (final MapEntry(key: category, value: delta) in deltas.entries)
+                Padding(
+                  key: Key('delta-$category'),
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: _colorFor(category),
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(category)),
+                      Text(_formatSignedEuro(delta)),
+                    ],
+                  ),
+                ),
+            ],
           ],
         ),
       ),
     );
+  }
+
+  /// Selected month minus previous month per category, over the categories
+  /// of both months, largest change first. Empty when neither month has
+  /// spend, and when the previous month has none (nothing to compare).
+  Map<String, double> _categoryDeltas(DateTime previous) {
+    final now = provider.spendByCategoryForMonth(month.year, month.month);
+    final before =
+        provider.spendByCategoryForMonth(previous.year, previous.month);
+    if (before.isEmpty) return const {};
+    final deltas = {
+      for (final category in {...now.keys, ...before.keys})
+        category: (now[category] ?? 0) - (before[category] ?? 0),
+    };
+    final sorted = deltas.entries.toList()
+      ..sort((a, b) => b.value.abs().compareTo(a.value.abs()));
+    return {for (final entry in sorted) entry.key: entry.value};
   }
 }
 
@@ -395,9 +542,10 @@ class _TotalsList extends StatelessWidget {
 }
 
 class _MonthlyTrend extends StatelessWidget {
-  const _MonthlyTrend({required this.provider});
+  const _MonthlyTrend({required this.provider, required this.now});
 
   final ExpenseProvider provider;
+  final DateTime now;
 
   static const _monthLabels = [
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -406,7 +554,7 @@ class _MonthlyTrend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final byMonth = provider.spendByMonth();
+    final byMonth = provider.spendByMonth(now: now);
     final keys = byMonth.keys.toList();
     final values = keys.map((k) => byMonth[k]!).toList();
     final maxValue = values.fold<double>(0, (max, v) => v > max ? v : max);
