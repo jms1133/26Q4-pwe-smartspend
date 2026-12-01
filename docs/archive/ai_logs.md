@@ -803,6 +803,7 @@ Phase 0 runs as one sequential session. One subsection per step, each using the 
 - **Corrected:** quickstart script failed under zsh, ran as a bash script; port 8082 held by the dev server, check ran on 8092 with its own compose project.
 - **Lesson:** lost control bytes and U+FFFD in old log entries had to be restored by hand from context; an encoding scan belongs in every docs pass.
 - **Open:** Fazit draft and journal are Julian's; form hint "Vom KI-Finanzberater" stays until after the code freeze.
+
 ### Entry 17 – Live demo, reduced scope (2026-12-01, feature/live-demo)
 - **Built:** `API_BASE_URL` dart-define, `REGISTER_MAX_PER_HOUR` env; demo DB, env and runbook outside the repo.
 - **Decided:** two quick tunnels and an OpenAI spending cap instead of the full brief.
