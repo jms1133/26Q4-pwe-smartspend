@@ -358,6 +358,7 @@ Done:
 5. (Julian) App usable over the tunnel from his phone on mobile data; 429 message after four parses within a minute.
 6. No secret in `git diff` or `build/web` (show the `rg` output).
 7. AI log entry appended; `current_state.md` updated.
+Reduced scope (2026-12-01, demo the same day): `API_BASE_URL` dart-define, `REGISTER_MAX_PER_HOUR` env, two quick tunnels (API + `build/web`), separate demo DB; no `/classify` limit (spending cap in the provider dashboard instead).
 
 **Phase 1 – parallel:**
 

@@ -34,6 +34,26 @@ void main() {
       expect(_fromEnv({'JWT_SECRET': 'x' * 32}).jwtSecret, 'x' * 32);
     });
 
+    test('defaults REGISTER_MAX_PER_HOUR to 10 and reads it', () {
+      expect(_fromEnv({'JWT_SECRET': _secret}).registerMaxPerHour, 10);
+      expect(
+        _fromEnv({'JWT_SECRET': _secret, 'REGISTER_MAX_PER_HOUR': '500'})
+            .registerMaxPerHour,
+        500,
+      );
+    });
+
+    test('refuses an invalid REGISTER_MAX_PER_HOUR', () {
+      for (final value in ['abc', '0', '-1']) {
+        expect(
+          () =>
+              _fromEnv({'JWT_SECRET': _secret, 'REGISTER_MAX_PER_HOUR': value}),
+          throwsStateError,
+          reason: value,
+        );
+      }
+    });
+
     test('refuses an invalid BCRYPT_COST', () {
       for (final cost in ['abc', '3', '32']) {
         expect(

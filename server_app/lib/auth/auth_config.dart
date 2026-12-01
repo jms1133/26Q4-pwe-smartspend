@@ -23,7 +23,22 @@ class AuthConfig {
   /// for one login.
   static const defaultBcryptCost = 12;
 
-  AuthConfig({required this.jwtSecret, this.bcryptCost = defaultBcryptCost}) {
+  /// Registrations per client IP per hour. Behind a tunnel every client
+  /// shares one IP, so a live demo raises it via `REGISTER_MAX_PER_HOUR`.
+  final int registerMaxPerHour;
+
+  static const defaultRegisterMaxPerHour = 10;
+
+  AuthConfig({
+    required this.jwtSecret,
+    this.bcryptCost = defaultBcryptCost,
+    this.registerMaxPerHour = defaultRegisterMaxPerHour,
+  }) {
+    if (registerMaxPerHour < 1) {
+      throw StateError(
+        'REGISTER_MAX_PER_HOUR must be at least 1, got $registerMaxPerHour.',
+      );
+    }
     if (utf8.encode(jwtSecret).length < minSecretBytes) {
       throw StateError(
         'JWT_SECRET must be at least $minSecretBytes bytes long.',
@@ -64,6 +79,20 @@ class AuthConfig {
       throw StateError('BCRYPT_COST must be an integer, got "$costValue".');
     }
 
-    return AuthConfig(jwtSecret: secret, bcryptCost: cost);
+    final registerValue = values['REGISTER_MAX_PER_HOUR'];
+    final registerMax = registerValue == null
+        ? defaultRegisterMaxPerHour
+        : int.tryParse(registerValue);
+    if (registerMax == null) {
+      throw StateError(
+        'REGISTER_MAX_PER_HOUR must be an integer, got "$registerValue".',
+      );
+    }
+
+    return AuthConfig(
+      jwtSecret: secret,
+      bcryptCost: cost,
+      registerMaxPerHour: registerMax,
+    );
   }
 }

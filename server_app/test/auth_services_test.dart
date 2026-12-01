@@ -47,5 +47,13 @@ void main() {
       expect(auth.registerLimiter.maxAttempts, 10);
       expect(auth.registerLimiter.window, const Duration(hours: 1));
     });
+
+    test('takes the registration limit from the config', () async {
+      final demo = await AuthServices.fromConfig(
+        AuthConfig(jwtSecret: _secret, bcryptCost: 4, registerMaxPerHour: 500),
+      );
+      expect(demo.registerLimiter.maxAttempts, 500);
+      expect(demo.registerLimiter.window, const Duration(hours: 1));
+    });
   });
 }
