@@ -45,6 +45,10 @@ class AuthServices {
     return AuthServices(
       tokens: TokenService(config.jwtSecret),
       passwords: await PasswordHasher.create(config.bcryptCost),
+      registerLimiter: RateLimiter(
+        maxAttempts: config.registerMaxPerHour,
+        window: registerWindow,
+      ),
     );
   }
 }

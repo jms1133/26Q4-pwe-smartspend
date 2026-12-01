@@ -18,7 +18,7 @@ Step 8 login UI: Entry 12, merged as PR #19. Step 9 hamster mood PoC
 Entry 14, merged as PR #23.
 Step 11 demo polish (month stepper, detail sheet, two-month seed):
 Entry 15, merged as PR #24. Step 12 final documentation: Entry 16,
-branch `docs/final-documentation`, PR pending.
+merged as PR #26. Live demo: Entry 17, `feature/live-demo`; runbook in `~/smart-spend-demo/`.
 
 ## Branches
 

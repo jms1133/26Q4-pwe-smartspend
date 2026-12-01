@@ -13,7 +13,12 @@ import 'theme/hamster_palette.dart';
 import 'widgets/expense_detail_sheet.dart';
 import 'widgets/mood_card.dart';
 
-const _serverUrl = 'http://localhost:8082';
+/// Set at build time for a live demo:
+/// `flutter build web --dart-define=API_BASE_URL=https://<tunnel>`.
+const _serverUrl = String.fromEnvironment(
+  'API_BASE_URL',
+  defaultValue: 'http://localhost:8082',
+);
 
 void main() {
   final services = AppServices.create(
