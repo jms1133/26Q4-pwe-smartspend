@@ -1,62 +1,154 @@
-# Smart Spend – Agent Instructions
+# ![Smart Spend](flutter_application/assets/hamster/hamster_0.png) Smart Spend
 
-@.claude/current_state.md
+An expense tracker where you type what you spent in plain language, and an AI
+turns it into a structured entry. Your expenses are reviewed by Pfennig Fuchser,
+a grumpy retired hamster accountant whose mood reflects your recent spending.
 
-## Project
-Expense tracker for the university module "Projekt Web-Entwicklung" (Prof. Soltenborn).
-Users enter natural language ("15 euros for cinema tickets"); the AI model gpt-6-luna
-extracts amount, category, subcategory, title and a funny comment.
-Grading: 50% code quality, 30% documentation, 20% presentation.
-Roadmap and agent phases: `docs/development-plan.md` (read when starting a phase).
+University project for the module "Projekt Web-Entwicklung" (FHDW, 26Q4).
 
-## Stack & folders
-- `flutter_application/` – Flutter Web (later Android), state with `provider`
-- `server_app/` – Dart `shelf` + `shelf_router` backend (port 8082), DB layer in `lib/db/`,
-  AI client in `lib/services/ai_service.dart`
-- `api.yaml` – OpenAPI 3.0 contract, single source of truth
-- `openapi/` – generated client, READ-ONLY
-- `docs/` – `documentation.md` (Ausarbeitung, German), `ai_logs.md` (AI logs),
-  `ai_engineering_journal.md` (Julian's own journal)
-- Database: PostgreSQL 16 via Docker Compose (`docker compose up -d --wait`); server reads `POSTGRES_*`/`DB_PORT`/`DB_HOST` from env or the repo-root `.env`. `dart test` needs the `db` container running.
+| Dashboard | Expense detail | Month comparison |
+|---|---|---|
+| ![Dashboard](docs/media/app-screenshots/main_screen.png) | ![Detail](docs/media/app-screenshots/classification/p2.png) | ![Month comparison](docs/media/app-screenshots/analysis/MoM_perCat.png) |
 
-## Rules
-1. **MoSCoW:** Must-haves before Should/Could. Follow the order in the development plan.
-2. **OpenAPI:** Never edit `openapi/`. Change `api.yaml`, then tell me to regenerate.
-3. **Tests:** Write tests for every new handler and Provider before a feature counts as done.
-4. **AI logs:** After a significant feature, bug fix or architecture decision, write a log
-   entry using the template at the top of `docs/ai_logs.md`. Facts only, no reflection.
-   In the main session, append it to `docs/ai_logs.md`. Parallel agents put it in their
-   final summary instead; the main session appends it after merging.
-5. **Journal:** Never write or edit `docs/ai_engineering_journal.md`. Julian writes it himself.
-6. **State:** Only the main session updates `.claude/current_state.md`, at the end of a session
-   or after merging. Parallel agents never edit it.
-7. **Hidden framework behavior:** Point out when `notifyListeners()` is needed, and explain
-   CORS, shelf_router and async request handling when relevant.
-   
-## Workflow
-9. **Session start:** compare `.claude/current_state.md` with `git status` and
-   `git log`; report differences before doing anything else.
-10. **Plan first:** for each step, propose a plan and wait for approval. Once
-    approved, write the agreed decisions into `docs/development-plan.md` under
-    that step before writing code.
-11. **Done checklist:** every step brief ends with a numbered done list. The
-    final report answers each item with evidence (command output, test names)
-    or says "not done". Items marked "Julian" are mine to verify.
-12. **Session end:** the main session updates `.claude/current_state.md`
-    (branches, open PRs, open points) before finishing.
+For graders: the project documentation (German) is
+[`docs/documentation.md`](docs/documentation.md).
 
-## How to explain things to me
-- Write complete, production-ready code; don't withhold it. Explain the "why".
-- I know SQL and relational databases well: skip DB theory.
-- I'm a beginner in Dart, Flutter and shelf: explain async/await, typing,
-  JSON-to-object mapping and the widget lifecycle, using database analogies where helpful.
+## 1. Idea
 
-## Commands
-SDK is not on PATH, prepend:
-export PATH="/Users/julian.morales/code/FHDW/26Q4/WebEntwicklung/dependencies/flutter/bin/cache/dart-sdk/bin:/Users/julian.morales/code/FHDW/26Q4/WebEntwicklung/dependencies/flutter/bin:$PATH"
+Most budgeting apps make you pick from nested category menus. Smart Spend takes
+a minimal approach: you type "Paid 15 euros for cinema tickets today", and the
+AI model gpt-6-luna extracts amount, title, category and subcategory. You review
+the result before saving.
 
-- Regenerate client (repo root): `java -jar tools/openapi-generator-cli-7.12.0.jar generate -g dart -i api.yaml -o openapi`
-- Backend (`server_app/`): `dart analyze lib test`, `dart test`, `dart run bin/server.dart`
-- Frontend (`flutter_application/`): `flutter analyze`, `flutter test`, `flutter run -d chrome --web-port=5000`
-- Port 8082 blocked by a stale test server: `lsof -tiTCP:8082 -sTCP:LISTEN | xargs kill`
-- Docker: Rancher Desktop with dockerd (moby); socket at ~/.rd/docker.sock. Postgres via `docker compose up -d`.
+## 2. Features
+
+- **Natural-language entry:** free text in, structured expense out, always
+  reviewed before saving. Manual entry works without the AI.
+- **Pfennig Fuchser:** each expense gets a verdict from -2 to +2 and a comment.
+  His mood (five pixel-art states) follows your newest 10 verdicts.
+- **Analytics:** spending by category, the last six months, and a month-by-month
+  comparison with per-category changes.
+- **Expense details:** tap any expense to see its full comment and the hamster
+  matching its verdict.
+- **Private accounts:** registration and login with JWT; each user sees only
+  their own data.
+
+## 3. Requirements (MoSCoW)
+
+- **Must:** Flutter web client (entry form, dashboard, history), Dart backend
+  with a REST API defined in OpenAPI, persistent database, aggregated data.
+- **Should:** AI classification (free text to JSON), AI engineering journal.
+- **Could:** automated tests and static analysis, Docker, Pfennig Fuchser.
+
+## 4. Tech stack
+
+| Part | Technology |
+|---|---|
+| Client | Flutter Web, state management with `provider` |
+| Backend | Dart, `shelf` + `shelf_router`, port 8082 |
+| API contract | OpenAPI 3.0 (`api.yaml`), generated Dart client in `openapi/` |
+| Database | PostgreSQL 16 via Docker Compose, versioned SQL migrations |
+| AI | gpt-6-luna for classification, verdict and comment |
+| Quality | GitHub Actions (analyze + tests), SonarQube Cloud |
+
+## 5. Getting started
+
+### Prerequisites
+
+- Flutter SDK 3.47.7 (includes Dart) and Chrome
+- Docker (Docker Desktop, OrbStack or similar)
+
+### Setup
+
+1. Copy `.env.example` to `.env` and fill in at least `POSTGRES_PASSWORD` and
+   `JWT_SECRET` (32 bytes or more, e.g. `openssl rand -base64 48`).
+2. For AI features, provide an API key: either `server_app/secrets.json` or the
+   environment variable `OPENAI_API_KEY`. Without a key, manual entry still works.
+3. Start the database:
+   ```bash
+   docker compose up -d --wait
+   ```
+4. Load the demo users (optional, see below):
+   ```bash
+   cd server_app && dart run bin/seed.dart
+   ```
+
+### Run the app
+
+Start the backend, then the client in a second terminal:
+
+```bash
+cd server_app && dart run bin/server.dart
+cd flutter_application && flutter run -d chrome --web-port=5000
+```
+
+The server applies database migrations on startup. Log in as `alice` or `bob`,
+or create your own account.
+
+### Demo data
+
+Two fictional users with fixed verdicts and comments, so the demo doesn't
+depend on the AI:
+
+| User | Password | Pfennig's mood |
+|---|---|---|
+| `alice` | `alice-demo-2026` | proud |
+| `bob` | `bob-demo-2026` | despairing |
+
+The seed replaces only alice and bob. To keep demo data fully separate from
+your own, use a second database:
+
+```bash
+docker compose exec db createdb -U smart_spend smart_spend_demo   # once
+cd server_app && dart run bin/seed.dart --database smart_spend_demo
+POSTGRES_DB=smart_spend_demo dart run bin/server.dart
+```
+
+The month comparison shows the month of the recent rows against the month
+before; seeding before the 27th of a month shifts both months back by one.
+
+### Troubleshooting
+
+- **Port 5000 in use (macOS):** the AirPlay Receiver uses it. Turn it off under
+  System Settings → General → AirDrop & Handoff, or use `--web-port=5050`.
+- **Port 8082 in use:** an old backend is still running.
+  `lsof -tiTCP:8082 -sTCP:LISTEN | xargs kill`
+
+## 6. Tests
+
+```bash
+cd server_app && dart analyze lib test bin && dart test      # needs the db container
+cd flutter_application && flutter analyze && flutter test
+```
+
+CI runs both on every push and pull request, followed by a SonarQube Cloud scan.
+
+## 7. Project structure
+
+```
+api.yaml               OpenAPI contract (single source of truth)
+openapi/               generated Dart client, do not edit by hand
+server_app/            backend: handlers, DB layer, migrations, AI service, seed
+flutter_application/   web client
+docs/                  documentation, AI engineering journal, screenshots
+docs/archive/          development plan and AI logs (working notes)
+```
+
+After changing `api.yaml`, regenerate the client:
+
+```bash
+java -jar tools/openapi-generator-cli-7.12.0.jar generate -g dart -i api.yaml -o openapi
+```
+
+## 8. Documentation
+
+- [`docs/documentation.md`](docs/documentation.md): project documentation
+  (Ausarbeitung, German), with details on
+  [authentication](docs/details/auth.md),
+  [Pfennig Fuchser](docs/details/pfennig-fuchser.md) and the
+  [phase history](docs/details/phases.md)
+- [`docs/ai_engineering_journal.md`](docs/ai_engineering_journal.md): my
+  reflections on working with AI
+- [`CLAUDE.md`](CLAUDE.md): instructions for the coding agent
+- `docs/archive/`: working notes from development (step briefs, AI logs per
+  pull request); not part of the submission

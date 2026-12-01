@@ -15,7 +15,7 @@ Julian's own reflections are in `ai_engineering_journal.md`.
 
 ---
 
-## Entry 1  MoSCoW: Build CRUD Before AI
+## Entry 1 — MoSCoW: Build CRUD Before AI
 
 **Context**
 The project brief centers on a natural-language AI feature (parsing text like
@@ -27,13 +27,13 @@ persistence) is the *Must*.
 
 **Interaction**
 We agreed a build order driven by MoSCoW rather than by what was most exciting:
-1. Phase 1  define the `Expense`/`ExpenseInput` schema and CRUD paths in
+1. Phase 1 — define the `Expense`/`ExpenseInput` schema and CRUD paths in
    `api.yaml` (the single source of truth for the client/server contract).
-2. Phase 2  backend: SQLite via the `sqlite3` package, `shelf` handlers for
+2. Phase 2 — backend: SQLite via the `sqlite3` package, `shelf` handlers for
    each CRUD route, mapping SQL rows to the generated Dart models.
-3. Phase 3  frontend: `ExpenseProvider` (ChangeNotifier) + dashboard/list and
+3. Phase 3 — frontend: `ExpenseProvider` (ChangeNotifier) + dashboard/list and
    a create/edit form wired to the generated OpenAPI client.
-4. Phase 4  only now, AI classification feeding into the same `POST /expenses`
+4. Phase 4 — only now, AI classification feeding into the same `POST /expenses`
    logic from Phase 2.
 The existing `/chat` endpoint and `Message` schema were deliberately left
 untouched until Phase 4.
@@ -41,14 +41,14 @@ untouched until Phase 4.
 **Reflection**
 Sequencing by MoSCoW meant that at every checkpoint we had something
 demonstrable and testable. Building the CRUD POST path first also means the AI
-feature later becomes a thin adapter (raw text � structured `ExpenseInput`)
-rather than a parallel code path  it reuses the already-tested persistence
-logic. Verified by completing Phases 13 with passing tests before writing a
+feature later becomes a thin adapter (raw text → structured `ExpenseInput`)
+rather than a parallel code path — it reuses the already-tested persistence
+logic. Verified by completing Phases 1–3 with passing tests before writing a
 single line of AI integration code.
 
 ---
 
-## Entry 2  The `assert()` Validation Pitfall (Backend)
+## Entry 2 — The `assert()` Validation Pitfall (Backend)
 
 **Context**
 While implementing `createExpenseHandler` and `updateExpenseHandler`, we relied
@@ -67,7 +67,7 @@ assert(() {
 }());
 ```
 The key realization: **`assert()` is stripped entirely in release/AOT builds.**
-So in production the validation would silently vanish  the handler would either
+So in production the validation would silently vanish — the handler would either
 crash with a confusing error or accept invalid input. The fix was to validate
 explicitly before deserializing, in both handlers:
 ```dart
@@ -81,12 +81,12 @@ This returns a proper `400` instead of leaking a `500`/`AssertionError`.
 This is a transferable Dart lesson: `assert()` is a *development-time* sanity
 check, never a substitute for runtime input validation. Generated code can lull
 you into trusting checks that disappear in production. Verified by adding handler
-tests that POST incomplete bodies and asserting a `400` response  these pass in
+tests that POST incomplete bodies and asserting a `400` response — these pass in
 both debug and would hold in release mode because the check is now unconditional.
 
 ---
 
-## Entry 3  The Dual-Enum Generator Quirk (Client)
+## Entry 3 — The Dual-Enum Generator Quirk (Client)
 
 **Context**
 `api.yaml` defines `Expense` as an `allOf` composition of `ExpenseInput` plus
@@ -117,7 +117,7 @@ adopted:
 **Reflection**
 This is an easy trap to get backwards, and the compiler error messages are not
 obvious about *why* two "identical" enums are incompatible. Understanding that
-it stems from `allOf` composition (not a bug in our spec) saved time  the
+it stems from `allOf` composition (not a bug in our spec) saved time — the
 workaround is to bridge on the string `.value`, which is the stable wire
 representation both sides agree on. Verified via `flutter analyze` (no type
 errors) and the `ExpenseProvider` edit test, which round-trips a category change
@@ -795,3 +795,11 @@ Phase 0 runs as one sequential session. One subsection per step, each using the 
 - **Corrected:** added guards for previous month = 0 (Infinity %) and empty current month ("saving 100 %"); fixed an implausible 59,99 € family plan and a tense error in the seed; silent timezone if-branch became a visible skip.
 - **Lesson:** the agent found that seed data alone could not fix the demo, because the bug was in the comparison logic itself. Reading the existing code before planning paid off.
 - **Open:** run CI tests with TZ=Europe/Berlin (after 1 December).
+
+### Entry 16 – Final documentation (2026-12-01, docs/final-documentation)
+- **Asked:** fact-check and shorten the Ausarbeitung, real umlauts, project README, quickstart check, fill the state file.
+- **Built:** `documentation.md` rewritten from 3639 to 2212 words; auth, Pfennig Fuchser and phase history moved to `docs/details/`; README with screenshots, seed step and doc links.
+- **Decided:** linked detail files over an in-file appendix; Mermaid architecture from the slides, ER diagram as image; code mismatches documented as limits, not fixed (code freeze).
+- **Corrected:** quickstart script failed under zsh, ran as a bash script; port 8082 held by the dev server, check ran on 8092 with its own compose project.
+- **Lesson:** lost control bytes and U+FFFD in old log entries had to be restored by hand from context; an encoding scan belongs in every docs pass.
+- **Open:** Fazit draft and journal are Julian's; form hint "Vom KI-Finanzberater" stays until after the code freeze.

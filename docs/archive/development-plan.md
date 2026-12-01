@@ -309,6 +309,29 @@ Done:
 6. (Julian) Chrome at 375×667: tile → sheet → edit/delete; stepper on November vs October for alice and bob.
 7. Brief in this plan; AI log Entry 15; `current_state.md` updated; stop before push.
 
+**Step 12 – Final documentation** · branch `docs/final-documentation` from `main` (`a0fcf19`). Brief approved 2026-12-01.
+Goal: a graded Ausarbeitung that matches the code, a project README for graders, and a quickstart that works on a clean clone.
+Agreed decisions:
+1. `docs/documentation.md` keeps the structure idea and value, requirements, architecture, data model, API, key design decisions, testing/quality, AI usage, limitations and future work, Fazit. Main text 2200–2500 words; ≈2000 is a guideline, not a cutoff.
+2. Details move to separate files and are linked: `docs/details/auth.md`, `docs/details/pfennig-fuchser.md`, `docs/details/phases.md` (phase history). No in-file appendix.
+3. Real umlauts in `documentation.md` and `docs/details/`. Lost characters (U+FFFD, control bytes from – and —) restored by hand.
+4. `docs/ai_logs.md`: only broken bytes fixed, no wording changes; Julian sees the diff before the commit (exception to rule 4, approved).
+5. Images: `docs/media/` (Julian's screenshots and diagram PNGs) first. Architecture as Mermaid from `docs/media/diagrams/diagrams.md`; ER diagram embedded as `Diagramm-ER-Vert.png`. Headless capture with a script under `tools/` only if a needed screen is missing.
+6. Journal: Julian adds `docs/ai_engineering_journal.md` himself; the README links it; "wird gesondert eingereicht" is removed from the doc.
+7. Fazit: Claude drafts it from AI log Entries 1–15 together with a fact list; Julian rewrites it.
+8. README: pitch, screenshots, quickstart (compose, seed, server, Flutter web), links to the documentation, journal and AI logs.
+9. Quickstart verified on a clean clone in `/tmp`, own compose project and DB port, removed afterwards (`docker compose down -v`).
+10. Code freeze: no code changes. Found mismatches (e.g. the form hint "Vom KI-Finanzberater") are documented as limitations.
+Priority if time runs short: doc and quickstart verification, then README, then state file.
+Done:
+1. Fact-check list.
+2. Word count before/after.
+3. Encoding fixed (no U+FFFD or control bytes in `docs/`).
+4. New README.
+5. Quickstart verified on a clean clone.
+6. State placeholders filled.
+7. (Julian) Reads the final doc.
+
 **Could-have – Live phone demo via QR** · branch `feature/live-demo` from `main`, after the seed script (needs alice and bob). Brief approved 2026-11-28, not implemented. Strict timebox: two hours.
 Goal: during the presentation on 1 December, students scan a QR code and use Smart Spend on their phones through a temporary public URL.
 Findings from the code (2026-11-28): the API base URL is hard-coded (`const _serverUrl = 'http://localhost:8082'`, `flutter_application/lib/main.dart:15`); behind a tunnel every client has the IP `127.0.0.1`, so the register limit (10 per IP per hour, `auth_services.dart:20`) would block the 11th student; `/classify` returns 500 when the LLM call fails (`expense_handlers.dart:319`), the form shows "AI parsing failed …" and manual entry still works; `callLuna` has no timeout (`ai_service.dart:123`); `/chat` is open to every logged-in user with no limit and unused by the app.

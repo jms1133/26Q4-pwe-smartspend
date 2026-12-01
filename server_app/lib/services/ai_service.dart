@@ -14,7 +14,7 @@ const maxVerdict = 2;
 ///
 /// [voice] is pasted into the classify prompt as the description of who is
 /// speaking. Premium personalities later are new entries in [personas], not
-/// new code (see the could-have section of docs/development-plan.md).
+/// new code (see the could-have section of docs/archive/development-plan.md).
 class Persona {
   const Persona({required this.id, required this.name, required this.voice});
 
