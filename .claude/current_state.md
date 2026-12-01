@@ -47,19 +47,12 @@ Julian's review. Dropped to future work (§9 of the doc): one-command start
   `../hamster_originals/`; keep them, `python3 tools/downscale.py <dir>`
   reproduces the assets from there.
 
-## Next steps (in order, presentation on 1 December)
+## Next steps
 
-1. Julian: read `docs/documentation.md`, rewrite the Fazit draft (§10),
-   fill `docs/ai_engineering_journal.md` (file is empty), check images.
-2. Push `docs/final-documentation`, PR, merge after green checks.
-3. Tag `main` as presentation fallback; presentation 1 Dec.
-
-Live phone demo via QR: brief approved, not implemented, now future work.
-Brief: `docs/archive/development-plan.md`, "Could-have – Live phone demo via QR".
-
-Future work: `docs/archive/development-plan.md`, "Priority order after Phase 0"
-and "Could-have: Pfennig Fuchser personality" (score, savings target, care
-mechanics, Rive).
+1. Live demo: `~/smart-spend-demo/demo.sh` (README there; not in the repo,
+   secrets in `demo.env`). Fallback: laptop-only dev setup. After the demo:
+   `demo.sh --drop`.
+2. Merge PR #27 (`feature/live-demo`) after green checks.
 
 ## Open points
 
