@@ -33,7 +33,8 @@ und eine Rückmeldung, die zum Sparen motiviert, ohne zu belehren.
 | Should | Login mit Datentrennung pro Nutzer | umgesetzt |
 | Could | Tests, statische Analyse, CI, Docker | umgesetzt (Server nicht in Compose) |
 | Could | Pfennig Fuchser, Seed-Daten, Monats-Stepper, Detailansicht | umgesetzt |
-| Could | Ein-Befehl-Start, Live-Demo per QR-Code, Android | offen (Abschnitt 9) |
+| Could | Live-Demo per QR-Code (Cloudflare-Tunnel, Registrierungslimit) | umgesetzt |
+| Could | Ein-Befehl-Start, Android | offen (Abschnitt 9) |
 
 Die Reihenfolge war verbindlich: erst die testbare CRUD-App, dann die KI, dann
 Infrastruktur und Login, zuletzt die Persönlichkeit.
@@ -298,8 +299,9 @@ Monatsvergleich (Abschnitt 6.7) oder die offene CORS-Regel (Abschnitt 9).
 **Ausblick**
 
 1. Ein-Befehl-Start (`run.sh`) und der Server als Compose-Dienst.
-2. Live-Demo per QR-Code: gleiche Origin, Cloudflare-Tunnel, Rate-Limit für
-   `/classify`, eigene Demo-Datenbank (Brief liegt vor, nicht umgesetzt).
+2. Live-Demo per QR-Code: umgesetzt mit `API_BASE_URL`, `REGISTER_MAX_PER_HOUR`,
+   Cloudflare-Tunnel und eigener Demo-Datenbank; offen bleiben gleiche Origin
+   und ein Rate-Limit für `/classify`.
 3. Android: konfigurierbare Server-URL, `flutter_secure_storage` für das Token.
 4. Pfennig Fuchser ausbauen: Punktestand, Sparziel, Budgets in der Stimmung.
 5. CORS auf die App-Origin beschränken, CI-Tests zusätzlich in der Zeitzone
