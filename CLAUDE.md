@@ -7,7 +7,7 @@ Expense tracker for the university module "Projekt Web-Entwicklung" (Prof. Solte
 Users enter natural language ("15 euros for cinema tickets"); the AI model gpt-6-luna
 extracts amount, category, subcategory, title and a funny comment.
 Grading: 50% code quality, 30% documentation, 20% presentation.
-Roadmap and agent phases: `docs/development-plan.md` (read when starting a phase).
+Roadmap and agent phases: `docs/archive/development-plan.md` (read when starting a phase).
 
 ## Stack & folders
 - `flutter_application/` – Flutter Web (later Android), state with `provider`
@@ -15,8 +15,9 @@ Roadmap and agent phases: `docs/development-plan.md` (read when starting a phase
   AI client in `lib/services/ai_service.dart`
 - `api.yaml` – OpenAPI 3.0 contract, single source of truth
 - `openapi/` – generated client, READ-ONLY
-- `docs/` – `documentation.md` (Ausarbeitung, German), `ai_logs.md` (AI logs),
-  `ai_engineering_journal.md` (Julian's own journal)
+- `docs/` – `documentation.md` (Ausarbeitung, German),
+  `ai_engineering_journal.md` (Julian's own journal); `archive/` holds
+  `development-plan.md` and `ai_logs.md` (working notes, not submitted)
 - Database: PostgreSQL 16 via Docker Compose (`docker compose up -d --wait`); server reads `POSTGRES_*`/`DB_PORT`/`DB_HOST` from env or the repo-root `.env`. `dart test` needs the `db` container running.
 - CI: `.github/workflows/ci.yml` (analyze + tests for both apps, Postgres service container) and a SonarQube Cloud scan (`sonar-project.properties`, token only as GitHub secret `SONAR_TOKEN`). No local SonarQube: the Community Build has no Dart analyzer.
 
@@ -24,7 +25,7 @@ Roadmap and agent phases: `docs/development-plan.md` (read when starting a phase
 1. **MoSCoW:** Must-haves before Should/Could. Follow the order in the development plan.
 2. **OpenAPI:** Never edit `openapi/`. Change `api.yaml`, then tell me to regenerate.
 3. **Tests:** Write tests for every new handler and Provider before a feature counts as done.
-4. **AI log:** one entry per PR in `docs/ai_logs.md`, short template, at most
+4. **AI log:** one entry per PR in `docs/archive/ai_logs.md`, short template, at most
    8 lines, no hashes, test lists or file lists. Written in the PR's docs
    commit, never as a separate commit. Never edit old entries.
 5. **Journal:** Never write or edit `docs/ai_engineering_journal.md`. Julian writes it himself.
@@ -40,7 +41,7 @@ Roadmap and agent phases: `docs/development-plan.md` (read when starting a phase
 9. **Session start:** compare `.claude/current_state.md` with `git status` and
    `git log`; report differences before doing anything else.
 10. **Plan first:** for each step, propose a plan and wait for approval. Once
-    approved, write the agreed decisions into `docs/development-plan.md` under
+    approved, write the agreed decisions into `docs/archive/development-plan.md` under
     that step before writing code.
 11. **Done checklist:** every step brief ends with a numbered done list. The
     final report answers each item in one line ("done", "not done", or the key
