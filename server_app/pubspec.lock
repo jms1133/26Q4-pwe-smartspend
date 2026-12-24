@@ -372,10 +372,10 @@ packages:
     dependency: "direct main"
     description:
       name: shelf_cors_headers
-      sha256: a127c80f99bbef3474293db67a7608e3a0f1f0fcdb171dad77fa9bd2cd123ae4
+      sha256: df0021cd6a9d756bfb711b13433ce0d6e6b2080da34aeb89a5a4498bd98e5bbc
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.5"
+    version: "0.2.0"
   shelf_packages_handler:
     dependency: transitive
     description:
