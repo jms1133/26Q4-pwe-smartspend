@@ -15,7 +15,7 @@ dependencies:
   http: ^1.2.2
   openapi:
     path: ../openapi
-  shelf_cors_headers: 0.1.5
+  shelf_cors_headers: 0.2.0
   postgres: ^3.7.0
   bcrypt: ^1.2.0
   dart_jsonwebtoken: ^3.4.1
